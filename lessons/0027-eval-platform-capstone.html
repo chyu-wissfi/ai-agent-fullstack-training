@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week05 主题课 5/5 · 项目五：Skills 与多 Agent 交付 Eval Web 平台（结课课）</title>
+<link rel="stylesheet" href="../assets/course.css">
+<script src="../assets/quiz.js"></script>
+</head>
+<body>
+<main>
+
+<p class="lesson-kicker">Week 05 · 主题课 5 / 5 · 覆盖课程小节 5-5 · 结课课 · 版式：先讲后测，精讲与测验五五开</p>
+<h1>项目五——把 Skills、多 Agent 与评测接进一次真实交付</h1>
+
+<div class="lesson-meta">
+  <strong>本课定位</strong>：Week05 第五课，也是结课课。0023–0024 解决「怎样分工、怎样委托」，0025 解决「怎样把方法留下来」，0026 解决「怎样用证据判断改动是否值得采用」；本课把四者用于一次完整交付：<strong>先把规则接到真实链路（两条入口与治理两层）→ 把 Skills 放进会影响交付的步骤 → 用 PM/架构/研发/测试串起交接 → 七角色巡检 → 交付本机 Eval Web 平台 → 按实际实现解释 completed/pass、离线/live、费用未知、只读边界</strong>。<br>
+  <strong>材料定位</strong>：<a href="../course_code/week05/第五章 学习笔记.md"><code>第五章 学习笔记.md</code></a> 5.5 节（行 1742–2313，<strong>本课第一材料</strong>）+ 本章总结五条判断（行 2317–2345）+ 本章复习 Q45–Q56（题干行 2447–2469，答案行 2677–2733）+ 教师 PPT <a href="../course_code/week05/5-ppt/5.5 PPT/5.5 PPT.md"><code>5.5 PPT.md</code></a> 与 PDF <a href="../course_materials/week05/5-5.pdf"><code>5-5.pdf</code></a>。<br>
+  <strong>代码定位</strong>：<a href="../course_code/week05/5-5/EvalLab/codebaseEval/README.md"><code>5-5/EvalLab/</code></a>：<code>codebase/</code>（受治理的 Codebase Agent）、<code>codebaseEval/</code>（Vue 3 + Python 标准库 API + SQLite + Node worker）、<code>skills/</code>（software-delivery 系列）、<code>skills_public/</code>（公共技能）。<br>
+  <strong>预计用时</strong>：精讲 55 分钟 + 测验 25 分钟 + 第二层实验 60 分钟<br>
+  <strong>本课验收标准</strong>（笔记行 2293–2311）：能讲清两条入口与内外两层治理；能选择公共 Skill 并串起自建交付链；能写出七角色分工与父子预算；能接通一题一策略一次运行的最小闭环；能分开执行状态与评分优先级；能解释离线与真实运行、当前限制和后续实验。项目验收至少拿出：可启动的平台与明确目录、一道题一条策略一次独立运行的完整链路、对失败/未知/离线/取消/费用缺失的正确处理、程序失败不被人工通过覆盖的实际证据、Trace/程序/Judge/人工的关联、同实验基线与候选比较、未完成能力清单。
+</div>
+
+<p class="sidenote"><strong>本课状态（2026-11-28 起草、2026-12-01 完成，请先读）</strong>：精讲、测验与第 8 节「源码阅读确认的边界」基于笔记、PPT 与 EvalLab 源码逐文件阅读；<strong>实验①–⑥ 尚未在本机运行</strong>（生成本课时会话无法执行命令），所有「预期」都来自源码阅读，不是实测回执。与此前各课的「本机结果」不同，这里的预期需要你亲手跑一遍来证实或推翻；不符之处以实测为准，并回来告诉我，我会据此修订课件。</p>
+
+<h2>怎么用这一课</h2>
+<p><strong>先讲后测，五五开</strong>：第一部分沿「接入口 → 放 Skills → 串交付 → 分工巡检 → 落平台 → 读结果 → 收全章」走完一次交付；第二部分 10 题 = <strong>4 选择 + 6 简述</strong>。Q1–Q2 换形式重测 0026 的「completed 不等于业务 pass，人工语义通过不能覆盖程序失败」「改善不等于可采用」；Q3–Q10 换形式覆盖本章复习 Q45–Q56，Q10 另要求脱稿复述本章五条判断。</p>
+<p><strong>三层定位</strong>：第一层能默画两个层次、调用链、七角色与判定优先级；第二层在 <code>/tmp</code> 副本跑实验①–⑤，改造前<strong>先写预期再运行</strong>；第三层持续追问「这条规则接到了哪段真实代码」「这个绿色状态由什么证据支持」「开发时用的东西，被评运行真的用上了吗」。真实模型实验⑥为可选加餐，不计入必做。</p>
+<p class="sidenote">就业面试视角：这一课练的不是「会不会搭平台」，而是<strong>把一次交付里的方法、分工和验收规则落到真实调用链，并能解释每个结论的证据边界</strong>。它和 OpenViking 的 benchmark 工作同构：平台开发可以用多 Agent，但被评对象、固定题集、逐次 Trial、分层评分与版本比较必须由程序保存证据，未知与失败不能被汇总抹平。</p>
+
+<nav class="toc">
+<strong>本课目录</strong>
+<ul>
+  <li><a href="#sec0">0. 开篇：两个层次不能混</a></li>
+  <li><a href="#sec1">1. 入口：两条路径，同一条治理链</a></li>
+  <li><a href="#sec2">2. 公共 Skills：放在影响交付的步骤</a></li>
+  <li><a href="#sec3">3. 自建交付 Skills：把环节接起来</a></li>
+  <li><a href="#sec4">4. 七角色巡检：先分工，再调度</a></li>
+  <li><a href="#sec5">5. 平台落地：四个契约与最小闭环</a></li>
+  <li><a href="#sec6">6. 易错结果按实际实现解释</a></li>
+  <li><a href="#sec7">7. 结课闭环：五节组装与三分清单</a></li>
+  <li><a href="#sec8">8. 源码阅读确认的边界</a></li>
+  <li><a href="#sec9">9. 下一轮实验与面试视角</a></li>
+  <li><a href="#part2">第二部分：检索式测验（10 题）</a></li>
+  <li><a href="#part3">第三部分：第二层实验</a></li>
+</ul>
+</nav>
+
+<hr>
+
+<h2>第一部分：精讲（先读，测验在后）</h2>
+
+<h3 id="sec0">0. 开篇：两个层次不能混</h3>
+<p>笔记开篇就立了一条规矩：<strong>多 Agent 参与平台开发与审查；第一版平台的被评对象，是现有 Codebase 的单 Agent 只读源码审查能力。这两个层次要一直分清</strong>（笔记行 1754）。</p>
+<p>开发时，主 Agent 带五个专家和一个 Report 做巡检，PM、架构师、后端、前端、测试角色轮流交接；平台跑起来以后，被评的那次运行只有一个受治理的只读 Agent，开着六件读取工具，在一个独立的源码副本里答题。把两个层次混在一起，会得出两个错误结论：以为「平台已经能评测多 Agent」，以为「开发时装的 Skill 被评 Agent 也用上了」。</p>
+
+<figure class="diagram" id="fig1">
+<svg viewBox="0 0 760 380" role="img" aria-label="开发巡检层与平台被评层是两个层次">
+  <defs><marker id="e1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+  <text class="dg-title" x="20" y="24">同一个项目里有两个层次：谁来造平台，与平台在评谁</text>
+  <rect class="dg-zone" x="28" y="50" width="704" height="125" rx="8"/>
+  <text class="dg-label" x="52" y="76">开发与巡检层：多 Agent + Skills</text>
+  <rect class="dg-node-accent" x="50" y="92" width="120" height="62" rx="6"/>
+  <text class="dg-label" x="110" y="117" text-anchor="middle">主 Agent</text>
+  <text class="dg-soft" x="110" y="139" text-anchor="middle">Supervisor</text>
+  <path class="dg-arrow-accent" d="M170 123 L200 123" marker-end="url(#e1)"/>
+  <rect class="dg-node" x="200" y="92" width="120" height="62" rx="6"/>
+  <text class="dg-label" x="260" y="117" text-anchor="middle">五专家并行</text>
+  <text class="dg-soft" x="260" y="139" text-anchor="middle">同一冻结快照</text>
+  <path class="dg-arrow" d="M320 123 L350 123" marker-end="url(#e1)"/>
+  <rect class="dg-node" x="350" y="92" width="110" height="62" rx="6"/>
+  <text class="dg-label" x="405" y="117" text-anchor="middle">Report</text>
+  <text class="dg-soft" x="405" y="139" text-anchor="middle">只整理不查证</text>
+  <path class="dg-arrow" d="M460 123 L490 123" marker-end="url(#e1)"/>
+  <rect class="dg-node-ok" x="490" y="92" width="215" height="62" rx="6"/>
+  <text class="dg-label" x="597" y="117" text-anchor="middle">交付 Eval Web 平台</text>
+  <text class="dg-soft" x="597" y="139" text-anchor="middle">Vue 3 · Python · SQLite · Node</text>
+  <rect class="dg-zone" x="28" y="195" width="704" height="125" rx="8"/>
+  <text class="dg-label" x="52" y="221">平台被评层：当前是单 Agent</text>
+  <rect class="dg-node" x="50" y="237" width="110" height="62" rx="6"/>
+  <text class="dg-label" x="105" y="262" text-anchor="middle">Eval Web</text>
+  <text class="dg-soft" x="105" y="284" text-anchor="middle">题目与策略</text>
+  <path class="dg-arrow" d="M160 268 L190 268" marker-end="url(#e1)"/>
+  <rect class="dg-node" x="190" y="237" width="110" height="62" rx="6"/>
+  <text class="dg-label" x="245" y="262" text-anchor="middle">Python 调度</text>
+  <text class="dg-soft" x="245" y="284" text-anchor="middle">冻结与复制</text>
+  <path class="dg-arrow" d="M300 268 L330 268" marker-end="url(#e1)"/>
+  <rect class="dg-node" x="330" y="237" width="130" height="62" rx="6"/>
+  <text class="dg-label" x="395" y="262" text-anchor="middle">Node worker</text>
+  <text class="dg-soft" x="395" y="284" text-anchor="middle">独立进程组</text>
+  <path class="dg-arrow" d="M460 268 L490 268" marker-end="url(#e1)"/>
+  <rect class="dg-node-accent" x="490" y="237" width="215" height="62" rx="6"/>
+  <text class="dg-label" x="597" y="262" text-anchor="middle">单 Agent 只读审查</text>
+  <text class="dg-soft" x="597" y="284" text-anchor="middle">六件只读工具 · 无写权限</text>
+  <text class="dg-faint" x="380" y="352" text-anchor="middle">开发时用了七个角色，不等于平台能评多 Agent；要评，还需接入父子运行、任务契约、各自版本与用量汇总</text>
+</svg>
+<figcaption>图 1 · 两个层次各有自己的证据。开发层的证据是巡检报告与交接文件；被评层的证据是 Run 里保存的 Trace、审计、检查与用量。</figcaption>
+</figure>
+
+<div class="why-box"><strong>为什么第一版不直接做「多 Agent 评测平台」？</strong>笔记给的顺序是：先固定平台目标，再找改造入口，复用已有 Agent Loop 和 Runtime，把一题一策略一次运行的最小闭环接通（笔记行 1758–1760、2149–2152）。多 Agent 被评需要额外的父子运行关联、任务契约、各自版本和用量汇总，这些当前 Trace 还没有；先把单 Agent 的证据链做实，才知道多 Agent 评测缺的是哪几样。代价是第一版能力有限，收益是每条结论都有可回查的证据。</div>
+
+<h3 id="sec1">1. 入口：两条路径，同一条治理链</h3>
+<p>先读 <code>codebase/src/cli.ts</code> 的两条启动路径（笔记行 1762–1770；源码 <code>cli.ts:22–27</code> 与 <code>88–123</code>）：</p>
+<table>
+  <tr><th>入口</th><th>作用</th><th>谁在用</th></tr>
+  <tr><td>不带 Agent 子命令的交互入口</td><td>启动 pi 界面，接入开发时使用的 Skills 和 Subagent（<code>launchPi()</code>）</td><td>人：写需求、做设计、委托巡检</td></tr>
+  <tr><td><code>agent</code> 子命令／受治理运行入口</td><td>经 <code>runManagedAgent()</code> 执行任务，供 worker 复用</td><td>程序：平台的一次 Run</td></tr>
+</table>
+<p>两条路径用途不同，但<strong>复用同一套受治理执行能力</strong>：不另写一个 Loop。平台的调用链是 Eval Web 界面 → Python API 与实验调度 → Node worker → <code>buildPlatform</code> 与 <code>runManagedAgent</code> → 受治理工具与只读源码；回答、事件、审计与用量回到 Python，再保存、评分与展示（笔记行 1773–1782）。</p>
+
+<figure class="diagram" id="fig2">
+<svg viewBox="0 0 760 400" role="img" aria-label="Eval 平台调用链与 Python 侧判定">
+  <defs><marker id="e2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+  <text class="dg-title" x="20" y="24">平台调用链：不复刻 Loop，worker 复用 buildPlatform → runManagedAgent</text>
+  <rect class="dg-node" x="25" y="58" width="122" height="66" rx="6"/>
+  <text class="dg-label" x="86" y="84" text-anchor="middle">Eval Web 界面</text>
+  <text class="dg-soft" x="86" y="107" text-anchor="middle">八个区域</text>
+  <path class="dg-arrow" d="M147 91 L177 91" marker-end="url(#e2)"/>
+  <rect class="dg-node" x="177" y="58" width="122" height="66" rx="6"/>
+  <text class="dg-label" x="238" y="84" text-anchor="middle">Python API</text>
+  <text class="dg-soft" x="238" y="107" text-anchor="middle">调度与存储</text>
+  <path class="dg-arrow" d="M299 91 L329 91" marker-end="url(#e2)"/>
+  <rect class="dg-node" x="329" y="58" width="122" height="66" rx="6"/>
+  <text class="dg-label" x="390" y="84" text-anchor="middle">Node worker</text>
+  <text class="dg-soft" x="390" y="107" text-anchor="middle">独立进程组</text>
+  <path class="dg-arrow" d="M451 91 L481 91" marker-end="url(#e2)"/>
+  <rect class="dg-node-accent" x="481" y="58" width="122" height="66" rx="6"/>
+  <text class="dg-label" x="542" y="84" text-anchor="middle">runManagedAgent</text>
+  <text class="dg-soft" x="542" y="107" text-anchor="middle">复用 Agent Loop</text>
+  <path class="dg-arrow" d="M603 91 L633 91" marker-end="url(#e2)"/>
+  <rect class="dg-node-accent" x="633" y="58" width="122" height="66" rx="6"/>
+  <text class="dg-label" x="694" y="84" text-anchor="middle">受治理工具</text>
+  <text class="dg-soft" x="694" y="107" text-anchor="middle">只读源码副本</text>
+  <path class="dg-arrow" d="M694 124 L694 150 L238 150 L238 124" marker-end="url(#e2)"/>
+  <text class="dg-faint" x="466" y="144" text-anchor="middle">JSONL 事件流：start · decider · message · tool_execution_* · result</text>
+  <rect class="dg-zone" x="25" y="180" width="730" height="88" rx="8"/>
+  <text class="dg-label" x="50" y="207">Python 侧判定（与 worker 的 execution_status 分开记录）</text>
+  <rect class="dg-node" x="50" y="220" width="180" height="38" rx="6"/>
+  <text class="dg-soft" x="140" y="244" text-anchor="middle">程序检查 grade</text>
+  <path class="dg-arrow" d="M230 239 L250 239" marker-end="url(#e2)"/>
+  <rect class="dg-node" x="250" y="220" width="260" height="38" rx="6"/>
+  <text class="dg-soft" x="380" y="244" text-anchor="middle">语义评审：有人工记录取最新，否则 Judge</text>
+  <path class="dg-arrow" d="M510 239 L530 239" marker-end="url(#e2)"/>
+  <rect class="dg-node-ok" x="530" y="220" width="210" height="38" rx="6"/>
+  <text class="dg-soft" x="635" y="244" text-anchor="middle">outcome：pass / fail / unknown</text>
+  <rect class="dg-node-muted" x="25" y="322" width="230" height="50" rx="6"/>
+  <text class="dg-soft" x="140" y="352" text-anchor="middle">入口复用：不新写 Agent Loop</text>
+  <rect class="dg-node-muted" x="265" y="322" width="230" height="50" rx="6"/>
+  <text class="dg-soft" x="380" y="352" text-anchor="middle">身份由程序给，模型不能自报</text>
+  <rect class="dg-node-warn" x="505" y="322" width="230" height="50" rx="6"/>
+  <text class="dg-soft" x="620" y="352" text-anchor="middle">live 缺凭据即 error，禁止降级</text>
+</svg>
+<figcaption>图 2 · worker 返回的 execution_status 只回答「这次执行怎样结束」；是否通过由 Python 侧按固定顺序另算。两者分开存，才不会把「执行结束」读成「验收通过」。</figcaption>
+</figure>
+
+<h4>1.1 关键文件连起来读</h4>
+<table>
+  <tr><th>文件</th><th>阅读重点</th></tr>
+  <tr><td><code>src/cli.ts</code></td><td>交互与受治理运行入口，配置和仓库目录怎样传递</td></tr>
+  <tr><td><code>src/pi/coding-agent-extension.ts</code></td><td>项目工具怎样注册到 pi，如何转交 Runtime、检查预算和接审批</td></tr>
+  <tr><td><code>src/platform.ts</code></td><td>工具、Runtime、策略、存储和执行身份怎样装配</td></tr>
+  <tr><td>各工具 Schema + <code>src/contract.ts</code></td><td>参数结构、基本类型与补充语义规则</td></tr>
+  <tr><td><code>src/policy.ts</code> + <code>config/platform.yaml</code></td><td>权限判断；角色权限、Agent 工具白名单和模型配置</td></tr>
+</table>
+
+<h4>1.2 新增 Subagent 要同时治理两层</h4>
+<p>父任务发起委托是一层，子任务内部每一次工具调用是另一层。<strong>只检查外层 <code>subagent</code>，内部工具直连执行，仍然留下绕过路径</strong>；父子运行关联、预算累计、审批和审计要接回原链路，不能只增加一个新函数（笔记行 1798–1800）。</p>
+<div class="why-box"><strong>为什么外层放行不等于子任务安全？</strong>「允许委托」只回答了能不能把任务交出去，没有回答交出去以后子 Agent 能做什么。如果外层通过后子进程可以读任意文件或执行任意命令，原有治理就被绕过。委托范围先检查，子任务内部继续经过参数、路径、权限、预算和审计，并保留可信身份与父子运行关联。代价是每次内部调用都要多过一道门、多记一笔账；收益是不存在「委托出去就失控」的路径。</div>
+
+<h4>1.3 worker 路径实际装配了什么</h4>
+<p>笔记提醒「交互环境装了某个 Skill，并不证明 worker 路径也加载了它」。源码给出了更具体的答案：<code>bridge/worker.ts</code> 的 <code>prepareConfig()</code>（行 74–106）读取原 <code>config/platform.yaml</code> 后重写关键段落，每次运行新建一份治理账本：</p>
+<table>
+  <tr><th>配置项</th><th>worker 写入的值</th><th>含义</th></tr>
+  <tr><td><code>policy.agent_tool_allowlist</code></td><td><code>eval-bridge</code> 六件只读工具</td><td>被评 Agent 只能 list/search/read/directory/git_diff/git_status</td></tr>
+  <tr><td><code>policy.role_permissions</code></td><td><code>reviewer</code>：repo:read、git:read</td><td>身份由 worker 固定传入：eval-user / eval / reviewer / plan</td></tr>
+  <tr><td><code>sandbox</code></td><td>root = 本次工作区，<code>deny_write: ["**"]</code></td><td>整个副本禁写；独立工作区不是 OS 沙箱</td></tr>
+  <tr><td><code>memory</code> / <code>rag</code></td><td><code>enabled: false</code></td><td>禁用共享记忆；<code>rag_query</code> 不进被评运行，检索改由 Python 侧完成</td></tr>
+  <tr><td><code>hitl</code></td><td>gate auto、mode disabled</td><td>审批机制留在链路上，但只读工具不会产生审批单</td></tr>
+  <tr><td><code>model.max_tokens</code> / <code>runtime.max_duration_ms</code></td><td>实验页的 max_tokens / timeout×1000</td><td>单次响应输出上限与单次运行时限</td></tr>
+  <tr><td><code>tools.test_command</code></td><td><code>[]</code></td><td>被评 Agent 不执行仓库测试命令</td></tr>
+  <tr><td><code>prompt</code></td><td>策略 system_prompt + 任务 prompt</td><td>被评运行的系统提示词由此拼成</td></tr>
+</table>
+<p>另外，worker 在运行期间临时移除 <code>GATEWAY_BASE_URL</code>、<code>GATEWAY_MODEL_ID</code>、<code>HITL_MODE</code> 三个环境变量并在结束后恢复，课堂环境变量不能覆盖本次策略与审批配置（<code>worker.ts:112–116</code>）。</p>
+<p><strong>改造前先留基线</strong>：从 <code>codebase/</code> 跑 <code>npm run check</code> 与 <code>npm test</code>，保留实际结果；已有失败和本次新增失败分开，否则改造后无法归因（笔记行 1802–1811）。方案阶段用只读入口，六件工具只读仓库和检查状态；开始写需求、设计或源码时，才切换到授权对应动作的角色、模式和工具范围。</p>
+
+<h3 id="sec2">2. 公共 Skills：把方法放在会影响交付的步骤</h3>
+<p>公共 Skill 的价值是复用已经组织好的检查方法。每次调用仍要给具体对象，并核对实际安装文件的用途、依赖和权限（笔记行 1835）。</p>
+<table>
+  <tr><th>时机</th><th>Skill</th><th>给什么、查什么</th></tr>
+  <tr><td>开始前</td><td><code>/grill-me</code></td><td>给当前方案，追问会改变方案的关键问题；一次处理一个分歧，不能确认的列为调查事项</td></tr>
+  <tr><td>开始前</td><td><code>/audit-ticket</code></td><td>核对安装版本的实际审查范围，检查目标、范围、风险与验收缺口</td></tr>
+  <tr><td>开始前</td><td><code>/deep-research</code></td><td>调查本地材料不能确认的接口、版本和适配方式，先读安装包和源码</td></tr>
+  <tr><td>PR 前</td><td><code>/security-review</code></td><td>给最终 Diff 与入口：本机监听、凭据、只读、快照排除</td></tr>
+  <tr><td>PR 前</td><td><code>/code-review</code> 或 <code>/ultrareview</code></td><td>给任务、代码和证据：跨模块契约、状态、取消与评分</td></tr>
+  <tr><td>PR 前</td><td><code>/simplify</code></td><td>给已验证实现，减少重复统计和状态判断，再回归</td></tr>
+  <tr><td>收到评论</td><td><code>/address-pr-comments</code></td><td>给评论、编号、相关 Diff 与证据；逐条核实，成立就修，已拦截的用源码与测试说明</td></tr>
+  <tr><td>定期</td><td>architecture / security / <code>audit-instructions</code> / 文档核对</td><td>模块边界、新能力的边界变化、已加载指令是否冲突、README 与实现是否一致</td></tr>
+</table>
+<p>这次平台特别核对五件事：页面状态是否对应后端真实判定；人工通过能否错误覆盖程序失败；超时后 worker 是否真的退出；取消或超时后费用是否被误写为零；快照是否带入秘密、参考答案或不必要数据。先验证行为，再做 simplify；整理后重跑同一组检查（笔记行 1865–1877）。</p>
+<p><strong>Skill 的名字不能证明它的范围</strong>。笔记专门提醒 <code>audit-ticket</code> 不能证明涵盖完整需求评审（行 1847）。仓库快照里的实际文件印证了这一点：</p>
+<ul>
+  <li><code>skills_public/audit-ticket/SKILL.md</code> 的 name 是 <code>auditor-skill</code>，描述写明是安全审计，并标注「DO NOT USE FOR: 非安全审查」。题库、状态、取消、费用和验收是否完整，仍要逐项检查。</li>
+  <li><code>skills_public/grill-me/SKILL.md</code> 只有一句「Call the Skill tool with "grilling"」，并设了 <code>disable-model-invocation: true</code>；快照里没有名为 grilling 的技能。</li>
+  <li>笔记提到的 <code>/code-review</code> 在 <code>skills_public/</code> 中没有对应目录（快照共九个技能包）。</li>
+</ul>
+<p>三条使用经验（笔记行 1904–1910）：每次给具体对象（需求、Diff、评论或指令范围），先核对用途和依赖；优先解决当前会造成返工的缺口，不机械串行所有技能；更新后用固定任务与干净会话比较发现、证据、误报、Token 和工具成本。测试对象要保持相同——不能旧版审缺陷代码、新版审修好后的代码，也不能把上轮答案放进新版会话。</p>
+<div class="why-box"><strong>为什么先验证行为，再做 simplify？</strong>整理代码会让「哪些逻辑变了」难以对应到「哪些行为变了」。先拿到可工作的实现和验证结果，才知道合并重复逻辑后行为有没有走样；整理后必须重跑同一组检查。定期检查还有一条边界：Skill 自身不会按时触发，需要调度器或 CI；包含人工判断的步骤不能直接当成无人值守流程。</div>
+
+<h3 id="sec3">3. 自建交付 Skills：把前后环节接起来</h3>
+<p>公共方法解决通用问题；团队经常出现的交接要求，需要自己的版本。需求没写验收，开发就自己补规则；前后端各写一套字段；换执行者找不到设计。<code>software-delivery</code> 用共享流程和角色方法减少这些断点：<code>software-delivery-base</code> 保存共同约定，角色 Skill 读取自己需要的规则和模板（笔记行 1914–1922）。</p>
+<p>安装有两种，选一种，避免同名重复：复制进 <code>.pi/skills/</code>，或启动时用 <code>--skill ../skills</code> 显式指定目录。角色和 base 一起接入。技能里的 Java、Maven、Jacoco 例子要换成当前 Python、TypeScript 和实际目录——快照里 <code>software-delivery-tester/SKILL.md</code> 仍写 <code>mvn clean verify</code> 与 <code>*Test.java</code>。<strong>只读会话不能因为加载 PM Skill 就写工作包文件</strong>，先切换到允许该动作的执行配置（笔记行 1926–1953）。</p>
+
+<figure class="diagram" id="fig3">
+<svg viewBox="0 0 760 400" role="img" aria-label="公共 Skills 四个时机与自建交付链">
+  <defs><marker id="e3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+  <text class="dg-title" x="20" y="24">Skills 放进会影响交付的步骤；交付 Skills 把前后环节接起来</text>
+  <rect class="dg-node" x="25" y="52" width="160" height="74" rx="6"/>
+  <text class="dg-label" x="105" y="74" text-anchor="middle">开始前</text>
+  <text class="dg-soft" x="105" y="96" text-anchor="middle">追问方案 · 审计任务</text>
+  <text class="dg-faint" x="105" y="114" text-anchor="middle">grill-me · audit-ticket</text>
+  <rect class="dg-node" x="215" y="52" width="160" height="74" rx="6"/>
+  <text class="dg-label" x="295" y="74" text-anchor="middle">PR 前</text>
+  <text class="dg-soft" x="295" y="96" text-anchor="middle">边界 → 实现 → 结构</text>
+  <text class="dg-faint" x="295" y="114" text-anchor="middle">security-review · simplify</text>
+  <rect class="dg-node" x="405" y="52" width="160" height="74" rx="6"/>
+  <text class="dg-label" x="485" y="74" text-anchor="middle">收到评论</text>
+  <text class="dg-soft" x="485" y="96" text-anchor="middle">逐条核实再修改</text>
+  <text class="dg-faint" x="485" y="114" text-anchor="middle">address-pr-comments</text>
+  <rect class="dg-node" x="595" y="52" width="160" height="74" rx="6"/>
+  <text class="dg-label" x="675" y="74" text-anchor="middle">定期检查</text>
+  <text class="dg-soft" x="675" y="96" text-anchor="middle">会随项目失效的内容</text>
+  <text class="dg-faint" x="675" y="114" text-anchor="middle">architecture · audit</text>
+  <rect class="dg-node-accent" x="25" y="168" width="160" height="70" rx="6"/>
+  <text class="dg-label" x="105" y="192" text-anchor="middle">PM 拆工作包</text>
+  <text class="dg-soft" x="105" y="216" text-anchor="middle">输入·产物·依赖·验收</text>
+  <path class="dg-arrow-accent" d="M185 203 L215 203" marker-end="url(#e3)"/>
+  <rect class="dg-node-accent" x="215" y="168" width="160" height="70" rx="6"/>
+  <text class="dg-label" x="295" y="192" text-anchor="middle">架构师定契约</text>
+  <text class="dg-soft" x="295" y="216" text-anchor="middle">五对象 · 状态含义</text>
+  <path class="dg-arrow-accent" d="M375 203 L405 203" marker-end="url(#e3)"/>
+  <rect class="dg-node-accent" x="405" y="168" width="160" height="70" rx="6"/>
+  <text class="dg-label" x="485" y="192" text-anchor="middle">研发按包实现</text>
+  <text class="dg-soft" x="485" y="216" text-anchor="middle">交接文件保存事实</text>
+  <path class="dg-arrow-accent" d="M575 203 L595 203" marker-end="url(#e3)"/>
+  <rect class="dg-node-accent" x="595" y="168" width="160" height="70" rx="6"/>
+  <text class="dg-label" x="675" y="192" text-anchor="middle">测试核对原验收</text>
+  <text class="dg-soft" x="675" y="216" text-anchor="middle">保留真实失败</text>
+  <rect class="dg-node-muted" x="25" y="258" width="730" height="34" rx="6"/>
+  <text class="dg-soft" x="390" y="280" text-anchor="middle">共享进度 check/00-env/pipeline-status.md：主 Agent 统一写，多执行者不同时覆盖</text>
+  <text class="dg-faint" x="380" y="318" text-anchor="middle">进入多 Agent 分工的门槛：需求工作包、公共接口、角色方法、最小运行设计至少完成</text>
+  <rect class="dg-zone" x="25" y="332" width="730" height="52" rx="8"/>
+  <text class="dg-soft" x="390" y="353" text-anchor="middle">每次给具体对象 · 先解决当前会返工的缺口</text>
+  <text class="dg-soft" x="390" y="374" text-anchor="middle">技能更新后，用固定任务与干净会话比较发现、证据、误报与成本</text>
+</svg>
+<figcaption>图 3 · 上排是公共 Skills 的四个时机，下排是自建交付链的四个交接。每一环都有可验收的产物，下一环才能独立开工。</figcaption>
+</figure>
+
+<h4>3.1 PM：把「做平台」拆成可验收工作包</h4>
+<p>给 PM 的输入要同时包含目标、范围和硬条件：题库、策略、批量实验、Trace、程序检查、Judge、人工评审、基线比较与回归报告；第一版只评可信本地仓库的只读源码审查；复用受治理 Agent Loop 与 Runtime，每次独立工作区和新会话；执行状态与验收结论分开，失败、未知和缺失费用保留；被评 Agent 不执行仓库测试命令。按数据与评分、Agent 桥接、前端工作台、集成验收拆工作包，每包明确输入、产物、依赖和验收条件（笔记行 1957–1975）。</p>
+
+<h4>3.2 架构师：先定共同契约，再并行实现</h4>
+<p>架构师读取工作包和现有入口，确定 Python 调 Node 的方式、可覆盖配置，以及事件、Trace、审计和 usage 的返回协议。共同数据对象如下（笔记行 1981–1992）：</p>
+<table>
+  <tr><th>对象</th><th>核心内容</th></tr>
+  <tr><td>Task</td><td>题目、标签、核心标记、程序检查、Rubric 与版本</td></tr>
+  <tr><td>Strategy</td><td>Prompt、模型、API、检索和价格；凭据只存环境变量名</td></tr>
+  <tr><td>Experiment</td><td>题目、策略、重复次数、预算、进度及固定输入快照</td></tr>
+  <tr><td>Run</td><td>一次实际执行的题目与策略快照、源码哈希、回答、Trace、检查和用量</td></tr>
+  <tr><td>Review</td><td>人工评审者、结论、理由与追加历史；Judge 结果单独保存</td></tr>
+</table>
+<p>提前明确 <code>execution_status</code> 表示执行结束方式，<code>outcome</code> 表示验收结论。前端展示后端字段，不根据「有回答」自行推断通过。API 示例、错误格式、边界值一起确定；契约修改由主 Agent 协调，避免前后端分别发挥。</p>
+<div class="why-box"><strong>为什么契约要走在并行实现之前？</strong>并行能把两份工作同时推进，前提是双方对同一份数据的理解一致。如果前端把「执行结束」理解成「验收通过」，或者前后端各自定义状态字段，集成时要返工的就是两条线。先定契约的代价是前端要等一等；收益是并行之后只需要对一次接口。前置设计缺 API 时，先补契约再开工，不能把不完整设计交给两边各自猜。</div>
+
+<h4>3.3 研发与测试：用交接文件保存事实，保留真实失败</h4>
+<p>后端负责存储、实验调度、检索、评分与 worker 桥接；前端按同一契约实现题库、策略、实验、Trace、评审和回归。先用固定 worker 事件测存储与状态，再接真实模型；前端先能准确显示运行中、失败、未知和离线，再扩展交互。交接写产物位置、实际命令、结果、未完成项和下一步；并行后由子 Agent 返回阶段结果，<strong>主 Agent 统一更新共享进度</strong>，多个执行者不要同时覆盖同一交接文件（笔记行 1997–2004）。</p>
+<p>测试的输入是需求与设计的验收条件，动作是核对代码、API 和运行记录，结果是可复现报告。比如取消：检查当前 worker 是否退出、未启动任务是否停止；远端供应商请求是否停止和费用是否完整要单独判断，已收到 usage 保留，总额不能确认则仍未知。没有运行不写通过；没有测覆盖率不写百分比；已有与新增失败分开；验收报告必须对应实际版本（笔记行 2008–2024）。</p>
+
+<h3 id="sec4">4. 七角色巡检：先写分工，再接调度</h3>
+<p>前半段至少完成需求工作包、公共接口、角色方法和最小运行设计，能独立验收的任务再交给子 Agent。<strong>Skill 决定方法，Subagent 决定委托给哪个独立执行单元；主 Agent 仍负责依赖、公共文件、集成和采用决定</strong>（笔记行 2027–2031）。</p>
+
+<figure class="diagram" id="fig4">
+<svg viewBox="0 0 760 410" role="img" aria-label="七角色巡检流程">
+  <defs><marker id="e4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+  <text class="dg-title" x="20" y="24">七角色巡检：Supervisor 就是当前主 Agent，Report 排在最后</text>
+  <rect class="dg-node-accent" x="290" y="52" width="180" height="56" rx="7"/>
+  <text class="dg-label" x="380" y="75" text-anchor="middle">Supervisor = 当前主 Agent</text>
+  <text class="dg-soft" x="380" y="97" text-anchor="middle">拆任务·调度·复核·决定</text>
+  <path class="dg-arrow" d="M380 108 L380 126 M93 126 L693 126"/>
+  <path class="dg-arrow-accent" d="M93 126 L93 146" marker-end="url(#e4)"/>
+  <path class="dg-arrow-accent" d="M243 126 L243 146" marker-end="url(#e4)"/>
+  <path class="dg-arrow-accent" d="M393 126 L393 146" marker-end="url(#e4)"/>
+  <path class="dg-arrow-accent" d="M543 126 L543 146" marker-end="url(#e4)"/>
+  <path class="dg-arrow-accent" d="M693 126 L693 146" marker-end="url(#e4)"/>
+  <rect class="dg-node" x="28" y="146" width="130" height="56" rx="6"/>
+  <text class="dg-label" x="93" y="169" text-anchor="middle">Architecture</text>
+  <text class="dg-soft" x="93" y="190" text-anchor="middle">结构与依赖</text>
+  <rect class="dg-node" x="178" y="146" width="130" height="56" rx="6"/>
+  <text class="dg-label" x="243" y="169" text-anchor="middle">Test</text>
+  <text class="dg-soft" x="243" y="190" text-anchor="middle">测试证明什么</text>
+  <rect class="dg-node" x="328" y="146" width="130" height="56" rx="6"/>
+  <text class="dg-label" x="393" y="169" text-anchor="middle">Security</text>
+  <text class="dg-soft" x="393" y="190" text-anchor="middle">鉴权与敏感信息</text>
+  <rect class="dg-node" x="478" y="146" width="130" height="56" rx="6"/>
+  <text class="dg-label" x="543" y="169" text-anchor="middle">Performance</text>
+  <text class="dg-soft" x="543" y="190" text-anchor="middle">复制·写库·刷新</text>
+  <rect class="dg-node" x="628" y="146" width="130" height="56" rx="6"/>
+  <text class="dg-label" x="693" y="169" text-anchor="middle">Documentation</text>
+  <text class="dg-soft" x="693" y="190" text-anchor="middle">文档与实现一致</text>
+  <text class="dg-soft" x="380" y="224" text-anchor="middle">同一份冻结源码 · 视角不同 · 只读 · 不修改 · 不再委派</text>
+  <path class="dg-arrow" d="M93 202 L93 236 M243 202 L243 236 M393 202 L393 236 M543 202 L543 236 M693 202 L693 236 M93 236 L693 236"/>
+  <path class="dg-arrow" d="M380 236 L380 252" marker-end="url(#e4)"/>
+  <rect class="dg-node" x="290" y="252" width="180" height="56" rx="7"/>
+  <text class="dg-label" x="380" y="275" text-anchor="middle">Report（无工具）</text>
+  <text class="dg-soft" x="380" y="297" text-anchor="middle">只整理传入的结果</text>
+  <path class="dg-arrow-accent" d="M380 308 L380 326" marker-end="url(#e4)"/>
+  <rect class="dg-node-accent" x="200" y="326" width="360" height="52" rx="7"/>
+  <text class="dg-label" x="380" y="348" text-anchor="middle">主 Agent 复核关键结论</text>
+  <text class="dg-soft" x="380" y="369" text-anchor="middle">补查 · 修复 · 接受；最终报告与共享进度由主 Agent 写</text>
+  <text class="dg-faint" x="380" y="398" text-anchor="middle">五份报告合并不等于交叉验证；专家超时就保留缺口；相反结论回到调用链和证据</text>
+</svg>
+<figcaption>图 4 · 五个专家读同一份源码、交回不同视角的发现；Report 只做整理，所以它排在所有专家之后，也不承担独立查证。</figcaption>
+</figure>
+
+<table>
+  <tr><th>角色</th><th>检查重点</th><th>交回什么</th></tr>
+  <tr><td>Supervisor（当前主 Agent）</td><td>拆任务、依赖、调度、复核与决定</td><td>安排、补查项和最终结论</td></tr>
+  <tr><td>Architecture</td><td>结构、职责和依赖</td><td>调用关系、边界与建议</td></tr>
+  <tr><td>Test</td><td>测试质量、覆盖与缺口</td><td>已有测试能证明什么、还缺什么</td></tr>
+  <tr><td>Security</td><td>鉴权、注入、敏感信息和权限</td><td>触发条件、源码依据和影响</td></tr>
+  <tr><td>Performance</td><td>查询、循环、缓存与资源</td><td>静态风险、测量依据或测量计划</td></tr>
+  <tr><td>Documentation</td><td>文档、注释与知识库</td><td>过期、不一致和缺失内容</td></tr>
+  <tr><td>Report</td><td>整理专家结果</td><td>保留来源、冲突和未覆盖项的草稿</td></tr>
+</table>
+<p>允许交叉检查关键代码，但问题视角要不同。没有覆盖率报告就不估算百分比；没有测量就提交性能线索与验证方案，不能写成已确认瓶颈。七角色里 <strong>Supervisor 不需要另外启动</strong>；再嵌套一层主管通常只多一次上下文传递和调度（笔记行 2037–2050，复习 Q48）。</p>
+
+<h4>4.1 角色配置与接通顺序</h4>
+<p>笔记的做法是在 <code>.pi/agents/</code> 放 architecture、test、security、performance、documentation、report 六份配置：职责、工具范围和交付要求三处最关键；专家只读、不修改、不执行仓库命令、不再委派；Report 不读文件、不执行命令、不再委派。调度器把 Skill 解析成明确路径再传递，避免切换工作区后读错（笔记行 2055–2079）。</p>
+<p>顺序是<strong>先跑一个子任务，再组织五方向巡检</strong>：先只接 Architecture，核对模型、工作区、启用工具、Runtime 路径、结果回传与用量，主 Agent 再复核其中一项真实发现；这一条通了，再委派五个专家，全部结束或失败后把结果和失败清单交给 report（笔记行 2083–2106）。</p>
+<p><strong>仓库快照里的配置与笔记示例不是同一份</strong>，读的时候要留意：<code>codebase/.pi/agents/</code> 实际有十一份配置（含早先章节的 planner、reviewer、scout、supervisor、worker）；其中 <code>architecture.md</code> 的工具写的是 <code>read, grep, find, ls</code>、模型写 <code>mantice/fornace-reasoning</code>，而笔记示例是六件受治理工具；<code>report.md</code> 则确实是 <code>tools: none</code>。笔记自己也说「目录发现和工具名称要按实际扩展核对，不能混用两套假设」；<code>subagent</code> 的实际调用形式（parallel／chain／<code>tasks</code>）要看项目注册的工具 Schema，提示词不能替代工具实现。</p>
+<p>六条协作经验（笔记行 2108–2122）：拆能独立产出的任务，冻结源码上的专家检查可以并行，报告等待结果；子任务只带必要材料，完整记录外存，通过任务与 Trace ID 回查；局部和全局预算同时管理，包含主控、专家和 Report；单 Agent LoopGuard 不会自动累计所有子任务，调度层补父子关联、计量和整体配额；按缺失范围补跑、保留原失败，源码变化后重新判断旧结论是否有效；对比有效发现、重复、误报、时间和费用，小任务用单 Agent 更合适就保持简单。费用缺失保留未知；父子任务都沿可信身份与策略执行。</p>
+<div class="why-box"><strong>为什么 Report 不给工具，反而更可靠？</strong>Report 的工作是把专家结果整理成有来源、有冲突、有未完成项的草稿。如果它自己去读源码，就会在「整理」之外悄悄做「独立查证」，而这份查证没有经过专家那样明确的范围和要求，容易被误读成又一次独立确认。不给工具，职责边界是硬的；代价是关键来源复核必须由专家和主 Agent 完成，不能把报告生成当成新的独立查证。同理，要宣称完成完整交叉验证，还要有专家检查争议发现的实际步骤。</div>
+
+<h3 id="sec5">5. 平台落地：四个契约与最小闭环</h3>
+<p>平台接收题目与策略，Python 调度，Node worker 通过 <code>buildPlatform → runManagedAgent</code> 运行只读审查，事件和结果回 Python 保存、评分和展示。开发它的协作方式可以是多 Agent；它当前运行的被评任务仍是单 Agent。第一版限可信本地仓库，不把它描述成可任意执行不可信仓库的平台；程序检查围绕回答与工具证据，不运行被评仓库测试（笔记行 2128–2132）。</p>
+<p>主 Agent 和 Architecture 先确认四个契约（笔记行 2134–2146）：</p>
+<ol>
+  <li><strong>源码从哪里来。</strong>先冻结实验基线，再为每个 Run 创建独立副本。</li>
+  <li><strong>完成和通过怎样分开。</strong><code>execution_status</code> 与 <code>outcome</code> 分开，不能看回答非空。</li>
+  <li><strong>评分优先级。</strong>先执行状态，再程序检查，最后语义评审。语义评审有人工记录时用最新人工结论，没有时用 Judge；人工通过仍不能覆盖执行错误或程序失败。</li>
+  <li><strong>异常输入与未知怎样保存。</strong>缺资料、价格不全、取消都要有字段和验收条件。</li>
+</ol>
+<p>这是评测平台的判定规则，不能由前端临时拼出来；契约改动由主 Agent 协调所有执行者。</p>
+
+<figure class="diagram" id="fig5">
+<svg viewBox="0 0 760 400" role="img" aria-label="outcome 判定优先级">
+  <defs><marker id="e5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+  <text class="dg-title" x="20" y="24">一次 Run 的 outcome：先看怎样结束，再看程序，最后才轮到语义</text>
+  <rect class="dg-node" x="30" y="58" width="270" height="62" rx="7"/>
+  <text class="dg-label" x="165" y="84" text-anchor="middle">① 执行状态 execution_status</text>
+  <text class="dg-soft" x="165" y="108" text-anchor="middle">是 completed 吗？是 live 吗？</text>
+  <path class="dg-arrow-warn" d="M300 89 L470 89" marker-end="url(#e5)"/>
+  <text class="dg-faint" x="385" y="80" text-anchor="middle">不是，或为 offline →</text>
+  <rect class="dg-node-muted" x="470" y="58" width="250" height="62" rx="7"/>
+  <text class="dg-label" x="595" y="84" text-anchor="middle">unknown</text>
+  <text class="dg-soft" x="595" y="108" text-anchor="middle">出错 · 取消 · 超时 · 中断 · 离线</text>
+  <path class="dg-arrow" d="M165 120 L165 150" marker-end="url(#e5)"/>
+  <rect class="dg-node" x="30" y="150" width="270" height="62" rx="7"/>
+  <text class="dg-label" x="165" y="176" text-anchor="middle">② 程序检查 checks</text>
+  <text class="dg-soft" x="165" y="200" text-anchor="middle">contains · regex · tool_called · no_tool_errors</text>
+  <path class="dg-arrow-warn" d="M300 176 L470 158" marker-end="url(#e5)"/>
+  <rect class="dg-node-warn" x="470" y="136" width="250" height="44" rx="7"/>
+  <text class="dg-soft" x="595" y="163" text-anchor="middle">fail：任一检查失败</text>
+  <path class="dg-arrow" d="M300 188 L470 210" marker-end="url(#e5)"/>
+  <rect class="dg-node-muted" x="470" y="188" width="250" height="44" rx="7"/>
+  <text class="dg-soft" x="595" y="215" text-anchor="middle">unknown：没有检查，或状态不是 pass</text>
+  <path class="dg-arrow" d="M165 212 L165 258" marker-end="url(#e5)"/>
+  <rect class="dg-node-accent" x="30" y="258" width="270" height="62" rx="7"/>
+  <text class="dg-label" x="165" y="284" text-anchor="middle">③ 语义评审</text>
+  <text class="dg-soft" x="165" y="308" text-anchor="middle">有人工记录取最新，否则取 Judge</text>
+  <path class="dg-arrow" d="M300 282 L470 258" marker-end="url(#e5)"/>
+  <rect class="dg-node-ok" x="470" y="236" width="250" height="44" rx="7"/>
+  <text class="dg-soft" x="595" y="263" text-anchor="middle">pass：语义通过</text>
+  <path class="dg-arrow-warn" d="M300 296 L470 310" marker-end="url(#e5)"/>
+  <rect class="dg-node-warn" x="470" y="288" width="250" height="44" rx="7"/>
+  <text class="dg-soft" x="595" y="315" text-anchor="middle">fail：语义失败</text>
+  <rect class="dg-node-muted" x="470" y="340" width="250" height="40" rx="7"/>
+  <text class="dg-soft" x="595" y="365" text-anchor="middle">unknown：Judge 未执行 / error / unknown</text>
+  <text class="dg-faint" x="380" y="392" text-anchor="middle">人工评审只进入第 ③ 步；改不了 ① 和 ② 的事实（analysis.py: outcome）</text>
+</svg>
+<figcaption>图 5 · 判定规则写成一个函数，前端与人工都只能读它的结果。规则顺序本身就是防造假设计：越客观的越先判，越主观的越后判、权限越小。</figcaption>
+</figure>
+
+<h4>5.1 最小闭环与「页面没 Trace」的四问</h4>
+<p>最小闭环是：选题与策略，创建副本，worker 执行，保存回答和记录，完成程序检查，界面显示状态。通了以后，再增加重复运行、多策略、Judge、人工评审和回归报告（笔记行 2148–2152）。</p>
+<p>页面没 Trace 时按数据链排查：<strong>worker 发没发，Python 存没存，API 返回没有，前端展示没有</strong>。直接改页面，可能没有解决实际断点。离线模式可先验证桥接：worker 会尝试通过真实 Runtime 读取 <code>src/policy.ts</code>，然后返回标记为演示的固定回答，读取成功与否看审计。<strong>离线模式不是模型根据题目作答</strong>：不需要真实模型凭据，最终 outcome 保持 unknown，不计入真实模型成功率（笔记行 2156–2158）。</p>
+
+<figure class="diagram" id="fig6">
+<svg viewBox="0 0 760 430" role="img" aria-label="一次 Run 的生命周期与三层预算">
+  <defs><marker id="e6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+  <text class="dg-title" x="20" y="24">一次 Run：从冻结快照来，证据落库，三层预算各管各的</text>
+  <rect class="dg-node" x="22" y="55" width="104" height="64" rx="6"/>
+  <text class="dg-label" x="74" y="80" text-anchor="middle">冻结 initial</text>
+  <text class="dg-soft" x="74" y="103" text-anchor="middle">实验开始复制一次</text>
+  <path class="dg-arrow" d="M126 87 L148 87" marker-end="url(#e6)"/>
+  <rect class="dg-node" x="148" y="55" width="104" height="64" rx="6"/>
+  <text class="dg-label" x="200" y="80" text-anchor="middle">复制 workspace</text>
+  <text class="dg-soft" x="200" y="103" text-anchor="middle">每次 Run 独立</text>
+  <path class="dg-arrow" d="M252 87 L274 87" marker-end="url(#e6)"/>
+  <rect class="dg-node" x="274" y="55" width="104" height="64" rx="6"/>
+  <text class="dg-label" x="326" y="80" text-anchor="middle">检索注入</text>
+  <text class="dg-soft" x="326" y="103" text-anchor="middle">关键词或 BM25</text>
+  <path class="dg-arrow" d="M378 87 L400 87" marker-end="url(#e6)"/>
+  <rect class="dg-node-accent" x="400" y="55" width="104" height="64" rx="6"/>
+  <text class="dg-label" x="452" y="80" text-anchor="middle">worker 执行</text>
+  <text class="dg-soft" x="452" y="103" text-anchor="middle">新会话 · 只读</text>
+  <path class="dg-arrow" d="M504 87 L526 87" marker-end="url(#e6)"/>
+  <rect class="dg-node" x="526" y="55" width="104" height="64" rx="6"/>
+  <text class="dg-label" x="578" y="80" text-anchor="middle">检查与评审</text>
+  <text class="dg-soft" x="578" y="103" text-anchor="middle">程序 → 语义</text>
+  <path class="dg-arrow" d="M630 87 L652 87" marker-end="url(#e6)"/>
+  <rect class="dg-node-ok" x="652" y="55" width="104" height="64" rx="6"/>
+  <text class="dg-label" x="704" y="80" text-anchor="middle">outcome 落库</text>
+  <text class="dg-soft" x="704" y="103" text-anchor="middle">Trace/审计/用量</text>
+  <rect class="dg-zone" x="25" y="160" width="710" height="150" rx="8"/>
+  <text class="dg-label" x="380" y="188" text-anchor="middle">三层预算：名字像，范围不同</text>
+  <rect class="dg-node" x="40" y="205" width="215" height="88" rx="6"/>
+  <text class="dg-label" x="147" y="231" text-anchor="middle">实验页 max_tokens</text>
+  <text class="dg-soft" x="147" y="255" text-anchor="middle">被评 Agent 每次模型响应的输出</text>
+  <text class="dg-faint" x="147" y="277" text-anchor="middle">256–16384，不是整个实验总额</text>
+  <rect class="dg-node" x="272" y="205" width="215" height="88" rx="6"/>
+  <text class="dg-label" x="379" y="231" text-anchor="middle">Codebase LoopGuard</text>
+  <text class="dg-soft" x="379" y="255" text-anchor="middle">累计轮次 · 工具调用 · Token</text>
+  <text class="dg-faint" x="379" y="277" text-anchor="middle">金额与时限（timeout）</text>
+  <rect class="dg-node" x="504" y="205" width="215" height="88" rx="6"/>
+  <text class="dg-label" x="611" y="231" text-anchor="middle">Judge 自己的限制</text>
+  <text class="dg-soft" x="611" y="255" text-anchor="middle">输出上限 2048 · 90 秒预算</text>
+  <text class="dg-faint" x="611" y="277" text-anchor="middle">不共享 Agent 预算，不接取消</text>
+  <text class="dg-faint" x="380" y="336" text-anchor="middle">离线：mock 决策器按固定脚本经真实 Runtime 读一次 src/policy.ts，回答是演示文字——证明桥接，不证明模型</text>
+  <rect class="dg-zone" x="25" y="350" width="710" height="52" rx="8"/>
+  <text class="dg-soft" x="380" y="372" text-anchor="middle">Judge 只对 live 且 completed 的运行执行；用被评策略同一模型、端点和凭据另发一次请求</text>
+  <text class="dg-soft" x="380" y="393" text-anchor="middle">源码：实验开始冻结一次 initial，每个 Run 再复制成独立 workspace（engine.py: start / _execute_run）</text>
+</svg>
+<figcaption>图 6 · 每个 Run 都从同一份冻结快照复制出独立工作区，这是「同条件比较」的物理基础。预算要按实际代码解释，不能看字段名就当成总额。</figcaption>
+</figure>
+
+<h4>5.2 五个专家这次具体检查什么</h4>
+<table>
+  <tr><th>专家</th><th>Eval 平台检查点</th></tr>
+  <tr><td>Architecture</td><td>Python、worker、Runtime 分工与公共契约</td></tr>
+  <tr><td>Test</td><td>失败、未知、离线、取消、重启与重复评分</td></tr>
+  <tr><td>Security</td><td>凭据、输入、快照排除、只读工具与本机边界</td></tr>
+  <tr><td>Performance</td><td>复制、事件写库、重复检索、刷新与并发</td></tr>
+  <tr><td>Documentation</td><td>安装、目录、模型、启动与功能说明</td></tr>
+</table>
+<p>主 Agent 按影响收敛，修复后重跑受影响检查和相关回归。「人工通过覆盖程序失败」是需要主动检验的风险场景，课程材料说明当时实现已经阻止，<strong>不能把检查项写成现存缺陷</strong>（笔记行 2170–2172）。</p>
+
+<h3 id="sec6">6. 易错结果按实际实现解释</h3>
+<p>启动配套平台：从 <code>codebaseEval/</code> 运行 <code>npm run setup</code>（安装锁定依赖并构建前端）与 <code>npm start</code>，默认地址 <code>http://127.0.0.1:8765</code>。操作顺序是：Benchmark 检查题目、规则与评分条件 → 策略页检查模型、Prompt、检索、凭据环境变量和价格 → 先选一个题目、两条策略运行 offline，验桥接、记录和未知显示 → 再配置真实模型验证实际任务质量 → 查看逐题结果、失败和回归报告，核对原始证据（笔记行 2176–2203）。</p>
+
+<h4>第一，Run completed 与 Experiment completed 都不等于 pass</h4>
+<p><code>Run.execution_status = completed</code> 表示单次执行正常结束，是否通过仍看程序和语义评审；<code>Experiment.status = completed</code> 表示整批任务处理结束，内部可能包含失败或未知。worker 侧只有 <code>stop.code</code> 为 <code>COMPLETED</code> 且没有 error/aborted 消息时才返回 completed（<code>worker.ts:149–150</code>），预算耗尽（如 <code>MAX_TOOL_CALLS</code>）算 error。</p>
+
+<h4>第二，Judge 是同一策略模型的另一条请求</h4>
+<p>当前 Judge 与被评策略使用同一模型、端点和凭据，另发请求检查证据；它没有自动变成独立审查模型，也不执行被评仓库测试（<code>judge.py</code> 直接读 <code>strategy</code> 的 model、base_url 与 api_key_env）。需要独立 Judge 时要新增配置并验证；即使不同模型，重要结论仍需人工定标和程序证据。</p>
+
+<h4>第三，RAG 是关键词或 BM25</h4>
+<p>检索在 Python 侧完成：<code>retrieval.py</code> 只对冻结快照里的 <code>.md</code>/<code>.yaml</code>/<code>.yml</code> 分块，按关键词命中数或 BM25 打分；召回片段以「不可信数据，需与源码核对」追加到任务 prompt（<code>engine.py:153–157</code>）。它不是向量检索，也不是 Agent 调 <code>rag_query</code>。要比较 BM25，需要固定其他配置。</p>
+
+<h4>第四，界面分层不等于父子 Trace</h4>
+<p>页面按运行、轮次、模型消息和工具组织记录，是单次运行展示层次；组件自己写着「不表示原始父子 Span」（<code>TraceHierarchy.vue:73</code>）。真正多 Agent Trace 还要有父子执行关联、任务契约、各自版本和用量汇总。</p>
+
+<h4>第五，max_tokens 不是整个实验的总 Token 预算</h4>
+<p>实验页 <code>max_tokens</code> 是被评 Agent 每次模型响应的输出限制；Codebase LoopGuard 管累计轮次、工具调用、Token、金额与时限；Judge 有自己的输出上限与超时。Judge 没有共享被评 Agent 的累计预算，也没有接实验取消信号（笔记行 2229–2237）。</p>
+
+<h4>第六，取消本地 worker 不保证所有远端工作停止</h4>
+<p>当前取消能终止运行中的 Node worker 进程组，并停止后续调度；已经开始的 Judge 不因此立即退出。供应商请求是否停止计费，不能仅凭本地进程退出证明：已知用量保留，不能确认的总量标未知。这是当前能力与待补边界，要分别记录，<strong>不能因为页面按钮变成「已取消」就推断全部终止</strong>（笔记行 2239–2245）。</p>
+
+<figure class="diagram" id="fig7">
+<svg viewBox="0 0 760 360" role="img" aria-label="取消超时与未知保留">
+  <defs><marker id="e7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+  <text class="dg-title" x="20" y="24">取消与超时：本地进程组被终止 ≠ 远端停止 ≠ 费用为零</text>
+  <rect class="dg-node-accent" x="30" y="58" width="150" height="60" rx="6"/>
+  <text class="dg-label" x="105" y="83" text-anchor="middle">点击取消或超时</text>
+  <text class="dg-soft" x="105" y="105" text-anchor="middle">ABORTED / TIMEOUT</text>
+  <path class="dg-arrow-accent" d="M180 88 L210 88" marker-end="url(#e7)"/>
+  <rect class="dg-node" x="210" y="58" width="150" height="60" rx="6"/>
+  <text class="dg-label" x="285" y="83" text-anchor="middle">Python 置取消事件</text>
+  <text class="dg-soft" x="285" y="105" text-anchor="middle">实验进入 cancelling</text>
+  <path class="dg-arrow-warn" d="M360 88 L390 88" marker-end="url(#e7)"/>
+  <rect class="dg-node-warn" x="390" y="58" width="160" height="60" rx="6"/>
+  <text class="dg-label" x="470" y="83" text-anchor="middle">SIGKILL 进程组</text>
+  <text class="dg-soft" x="470" y="105" text-anchor="middle">Node 与它的后代</text>
+  <path class="dg-arrow" d="M550 88 L580 88" marker-end="url(#e7)"/>
+  <rect class="dg-node" x="580" y="58" width="150" height="60" rx="6"/>
+  <text class="dg-label" x="655" y="83" text-anchor="middle">后续运行标取消</text>
+  <text class="dg-soft" x="655" y="105" text-anchor="middle">不再调度</text>
+  <path class="dg-arrow" d="M285 118 L285 134 M470 118 L470 134 M655 118 L655 134 M137 134 L622 134"/>
+  <path class="dg-arrow" d="M137 134 L137 150" marker-end="url(#e7)"/>
+  <path class="dg-arrow" d="M379 134 L379 150" marker-end="url(#e7)"/>
+  <path class="dg-arrow-warn" d="M622 134 L622 150" marker-end="url(#e7)"/>
+  <rect class="dg-node" x="30" y="150" width="215" height="70" rx="6"/>
+  <text class="dg-label" x="137" y="177" text-anchor="middle">已知用量保留</text>
+  <text class="dg-soft" x="137" y="200" text-anchor="middle">已收到的 message usage</text>
+  <rect class="dg-node-muted" x="272" y="150" width="215" height="70" rx="6"/>
+  <text class="dg-label" x="379" y="177" text-anchor="middle">总量标未知</text>
+  <text class="dg-soft" x="379" y="200" text-anchor="middle">total_tokens 与 cost 为 null</text>
+  <rect class="dg-node-warn" x="515" y="150" width="215" height="70" rx="6"/>
+  <text class="dg-label" x="622" y="177" text-anchor="middle">Judge 不接取消信号</text>
+  <text class="dg-soft" x="622" y="200" text-anchor="middle">已开始的评分会跑完</text>
+  <rect class="dg-node" x="30" y="250" width="345" height="56" rx="6"/>
+  <text class="dg-label" x="202" y="274" text-anchor="middle">实验：cancelling → cancelled</text>
+  <text class="dg-soft" x="202" y="296" text-anchor="middle">已完成运行的证据保留</text>
+  <rect class="dg-node-muted" x="385" y="250" width="345" height="56" rx="6"/>
+  <text class="dg-label" x="557" y="274" text-anchor="middle">重启：running / queued → interrupted</text>
+  <text class="dg-soft" x="557" y="296" text-anchor="middle">不自动重跑收费实验</text>
+  <text class="dg-faint" x="380" y="338" text-anchor="middle">页面显示「已取消」只证明本地进程组已终止；供应商是否停止计费需要单独证据</text>
+</svg>
+<figcaption>图 7 · 桥接层直接对整个进程组发 SIGKILL（<code>client.py:23–29</code>），没有 SIGTERM 宽限；重启时把未结束运行标为 interrupted。被终止的请求可能已消耗未上报的 Token，所以总量保持未知。</figcaption>
+</figure>
+
+<h4>6.1 平台验收与历史数据怎样引用</h4>
+<p>验收分两处跑：从 <code>codebaseEval/</code> 跑 <code>npm test</code>、<code>npm run test:bridge</code>、<code>npm run test:frontend</code>、<code>npm run check</code>、<code>npm run build</code>；再从 <code>codebase/</code> 跑 <code>npm exec -- vitest run ../codebaseEval/bridge/worker.test.ts --root ..</code>、<code>npm run check</code>、<code>npm test</code>。这些测试验证评测平台本身，不表示被评 Agent 获得运行仓库命令的权限。</p>
+<p>笔记列出的历史记录是「提供材料中的记录，整理笔记没有重新运行」：平台后端 39 项通过、Python 桥接 4 项、Node worker 8 项、前端 28 项（不能与后续源码声明数混算）、类型检查与生产构建通过、原 Codebase 132 项通过且 1 项因课程样例目录缺失失败、后续前端源码有 33 个测试声明但缺本轮结果（笔记行 2267–2277）。<strong>本课没有在本机复现这些数字</strong>；第 8 节给出按源码清点的测试声明数，实验①给出复现命令。</p>
+
+<h4>6.2 回归门禁：accept 要同时满足五件事</h4>
+
+<figure class="diagram" id="fig8">
+<svg viewBox="0 0 760 380" role="img" aria-label="回归门禁配对条件与采用条件">
+  <defs><marker id="e8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+  <text class="dg-title" x="20" y="24">回归门禁：同实验、同题目快照、同源码、同 trial 才配对</text>
+  <rect class="dg-node" x="25" y="52" width="165" height="56" rx="6"/>
+  <text class="dg-label" x="107" y="75" text-anchor="middle">同一实验</text>
+  <text class="dg-soft" x="107" y="97" text-anchor="middle">两个策略都在其中</text>
+  <rect class="dg-node" x="215" y="52" width="165" height="56" rx="6"/>
+  <text class="dg-label" x="297" y="75" text-anchor="middle">题目快照相同</text>
+  <text class="dg-soft" x="297" y="97" text-anchor="middle">任务内容指纹一致</text>
+  <rect class="dg-node" x="405" y="52" width="165" height="56" rx="6"/>
+  <text class="dg-label" x="487" y="75" text-anchor="middle">源码 hash 相同</text>
+  <text class="dg-soft" x="487" y="97" text-anchor="middle">同一份冻结快照</text>
+  <rect class="dg-node" x="595" y="52" width="165" height="56" rx="6"/>
+  <text class="dg-label" x="677" y="75" text-anchor="middle">trial 序号相同</text>
+  <text class="dg-soft" x="677" y="97" text-anchor="middle">逐对比较前后结果</text>
+  <rect class="dg-zone" x="25" y="132" width="735" height="122" rx="8"/>
+  <text class="dg-label" x="50" y="160">accept 需要同时满足（analysis.py: compare）</text>
+  <rect class="dg-node-accent" x="35" y="174" width="128" height="42" rx="6"/>
+  <text class="dg-soft" x="99" y="200" text-anchor="middle">配对完整</text>
+  <rect class="dg-node-accent" x="180" y="174" width="128" height="42" rx="6"/>
+  <text class="dg-soft" x="244" y="200" text-anchor="middle">核心任务全 pass</text>
+  <rect class="dg-node-accent" x="325" y="174" width="128" height="42" rx="6"/>
+  <text class="dg-soft" x="389" y="200" text-anchor="middle">没有退化</text>
+  <rect class="dg-node-accent" x="470" y="174" width="128" height="42" rx="6"/>
+  <text class="dg-soft" x="534" y="200" text-anchor="middle">没有未知</text>
+  <rect class="dg-node-accent" x="615" y="174" width="128" height="42" rx="6"/>
+  <text class="dg-soft" x="679" y="200" text-anchor="middle">live 模式</text>
+  <rect class="dg-node-warn" x="240" y="216" width="280" height="30" rx="6"/>
+  <text class="dg-soft" x="380" y="236" text-anchor="middle">任何一项不满足 → hold</text>
+  <rect class="dg-node-ok" x="60" y="278" width="290" height="56" rx="7"/>
+  <text class="dg-label" x="205" y="301" text-anchor="middle">accept：本轮比较范围内可考虑采用</text>
+  <text class="dg-soft" x="205" y="323" text-anchor="middle">小样本不证明统计稳定性</text>
+  <rect class="dg-node-muted" x="410" y="278" width="290" height="56" rx="7"/>
+  <text class="dg-label" x="555" y="301" text-anchor="middle">hold：暂缓，补证据或修复</text>
+  <text class="dg-soft" x="555" y="323" text-anchor="middle">离线实验永远 hold</text>
+  <text class="dg-faint" x="380" y="366" text-anchor="middle">两条种子策略同时改了 Prompt 和检索 → 只能比较组合；要单独看 BM25，复制同一策略只改检索</text>
+</svg>
+<figcaption>图 8 · 门禁规则把 0026 的「核心退化与关键未知必须进入门禁」写成了代码：退化、未知、离线、配对不全，任何一个都足以 hold。</figcaption>
+</figure>
+
+<p>平台交付后变成下一轮实验的方法：保留基线，复制候选，在同一个实验中运行两条策略，固定题目快照、源码和评分条件，逐题比较效果、失败和成本。课程默认两条策略同时改了 Prompt 和检索模式，只能比较组合配置；想知道 BM25 的作用，就复制同一策略，只改检索。发现失败后回看记录，提出具体修改，复测原题、同类和旧任务；确认有效后，把触发场景与验收条件加入持续回归（笔记行 2283–2289）。</p>
+
+<h3 id="sec7">7. 结课闭环：五节组装与三分清单</h3>
+<p>第五章从第四章的信息组织能力继续向外扩展：一个 Agent 怎样获得聚焦的分工，已验证的方法怎样复用，系统修改怎样用证据验收，最后怎样把这些能力用于一次完整交付（笔记行 2319）。</p>
+
+<figure class="diagram" id="fig9">
+<svg viewBox="0 0 760 340" role="img" aria-label="第五章五条判断连成一条链">
+  <defs><marker id="e9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+  <text class="dg-title" x="20" y="24">第五章五条判断连成一条链：从分工到一次可验收的交付</text>
+  <rect class="dg-node" x="25" y="52" width="128" height="76" rx="7"/>
+  <text class="dg-label" x="89" y="80" text-anchor="middle">5.1 分工看边界</text>
+  <text class="dg-soft" x="89" y="104" text-anchor="middle">独立产出</text>
+  <text class="dg-soft" x="89" y="122" text-anchor="middle">不同信息 · 可合并</text>
+  <path class="dg-arrow" d="M153 90 L175 90" marker-end="url(#e9)"/>
+  <rect class="dg-node" x="175" y="52" width="128" height="76" rx="7"/>
+  <text class="dg-label" x="239" y="80" text-anchor="middle">5.2 委托能验收</text>
+  <text class="dg-soft" x="239" y="104" text-anchor="middle">九项契约</text>
+  <text class="dg-soft" x="239" y="122" text-anchor="middle">程序记录 · 回到证据</text>
+  <path class="dg-arrow" d="M303 90 L325 90" marker-end="url(#e9)"/>
+  <rect class="dg-node" x="325" y="52" width="128" height="76" rx="7"/>
+  <text class="dg-label" x="389" y="80" text-anchor="middle">5.3 方法可复用</text>
+  <text class="dg-soft" x="389" y="104" text-anchor="middle">也要能验证</text>
+  <text class="dg-soft" x="389" y="122" text-anchor="middle">规则权限另确认</text>
+  <path class="dg-arrow" d="M453 90 L475 90" marker-end="url(#e9)"/>
+  <rect class="dg-node" x="475" y="52" width="128" height="76" rx="7"/>
+  <text class="dg-label" x="539" y="80" text-anchor="middle">5.4 修改有依据</text>
+  <text class="dg-soft" x="539" y="104" text-anchor="middle">固定条件</text>
+  <text class="dg-soft" x="539" y="122" text-anchor="middle">多次 Trial · 门禁</text>
+  <path class="dg-arrow" d="M603 90 L625 90" marker-end="url(#e9)"/>
+  <rect class="dg-node-accent" x="625" y="52" width="128" height="76" rx="7"/>
+  <text class="dg-label" x="689" y="80" text-anchor="middle">5.5 接真实链路</text>
+  <text class="dg-soft" x="689" y="104" text-anchor="middle">开发 · 被评运行</text>
+  <text class="dg-soft" x="689" y="122" text-anchor="middle">最终判定各有职责</text>
+  <rect class="dg-zone" x="25" y="158" width="728" height="122" rx="8"/>
+  <text class="dg-label" x="50" y="186">第一到四章的能力，在本章继续承担什么</text>
+  <text class="dg-soft" x="50" y="212">Gateway：模型调用、错误、取消与用量来源　Runtime：父子任务的参数、权限与结果治理</text>
+  <text class="dg-soft" x="50" y="236">Loop / Planning / Checkpoint：各次运行受控并保留状态　Harness / Sandbox：装配与执行边界</text>
+  <text class="dg-soft" x="50" y="260">Context / Memory / RAG / Wiki：规则、当前事实与可追溯知识</text>
+  <text class="dg-faint" x="380" y="318" text-anchor="middle">工程师最后负责解释：为什么拆、按什么做、实际做了什么、证据支持什么、哪些还不能下结论</text>
+</svg>
+<figcaption>图 9 · 五条判断原文见笔记行 2323–2331。平台把 5.4 的评测方法变成可操作的界面，但判定是否可信，仍取决于每一条规则有没有接到真实执行。</figcaption>
+</figure>
+
+<h4>7.1 本课的三分清单（结课课专属）</h4>
+<p>和 0022 一样，结课时不把「代码存在」「历史记录说过」「本课亲手验证」混写。</p>
+<table>
+  <tr><th>类别</th><th>内容</th></tr>
+  <tr><td>已实现（源码存在）</td><td>五对象 API 与 SQLite 存储；实验调度（最多 2 个 worker、3 个排队或运行实验）；每实验冻结源码、每 Run 独立工作区；Node worker 复用受治理 Loop；四类程序检查；证据约束 Judge；不可变人工评审历史；统计、规则失败聚类、配对比较与回归报告；八个界面区域；三道题与两条策略的种子数据</td></tr>
+  <tr><td>历史记录声称（非本机复现）</td><td><code>check/validation.md</code>（2026-10-30）：39 / 4 / 28 / 8 项通过与构建通过；Codebase 132 通过 1 失败；离线两策略实验 2/2 完成、Trace 有 Runtime 读取、最终 unknown、门禁 hold；两次真实联网运行——一次 <code>MAX_TOOL_CALLS</code> → error → unknown，一次 completed 且 Judge 返回 unknown（指出读取证据被截断）</td></tr>
+  <tr><td>本课已做（源码静态核对）</td><td>测试声明清点 39 / 4 / 8 / 33；判定函数与门禁规则；worker 重写配置的内容；取消与重启路径；前端表单上限与后端校验不一致等口径差（第 8 节）</td></tr>
+  <tr><td>尚未证明（本机未运行）</td><td>本机基线是否与历史数字一致；离线最小闭环与取消/重启在真实 worker 上的表现；前端构建；真实模型通过率与统计稳定性；独立 Judge 模型；多 Agent 被评与父子 Trace；Skill 进入被评运行；<code>subagent</code> 子任务的内部工具治理</td></tr>
+</table>
+
+<h4>7.2 全章 56 题复习地图</h4>
+<p>本章 56 道复习题已全部分配到五课（题干在笔记行 2349–2469，参考答案在行 2479–2733）：</p>
+<table>
+  <tr><th>复习题</th><th>对应主题课</th><th>核心不变量</th></tr>
+  <tr><td>Q1–Q8</td><td><a href="./0023-multi-agent-subagent.html">0023</a></td><td>该拆才拆；三层隔离由程序落实；局部合规不等于全局合规</td></tr>
+  <tr><td>Q9–Q17</td><td><a href="./0024-subagent-task-contract.html">0024</a></td><td>九项契约；字段存在不等于限制生效；字面核验不等于语义成立</td></tr>
+  <tr><td>Q18–Q27</td><td><a href="./0025-skill-reusable-capability.html">0025</a></td><td>目录/加载不等于正文正确执行；版本要接发布与留证</td></tr>
+  <tr><td>Q28–Q44</td><td><a href="./0026-agent-evaluation-regression.html">0026</a></td><td>completed 不等于业务 pass；改善不等于可采用；未知不删除</td></tr>
+  <tr><td>Q45–Q56</td><td><strong>本课 0027</strong></td><td>规则要接到真实链路；开发、被评运行、判定三层各有职责</td></tr>
+</table>
+<p>四张既有速查卡配套使用：<a href="../reference/multi-agent-subagent.html">多 Agent 与 Subagent</a>、<a href="../reference/subagent-task-contract.html">任务委托契约</a>、<a href="../reference/skill-reusable-capability.html">Skill 加载与版本治理</a>、<a href="../reference/agent-evaluation-regression.html">评测、归因与回归</a>；本课新增第五张 <a href="../reference/eval-platform-delivery.html">Eval 平台交付与判定清单</a>，把 5-5 的对象、判定、易错口径与源码边界压缩到一页。</p>
+
+<h3 id="sec8">8. 源码阅读确认的边界</h3>
+<p>以下各条来自对 EvalLab 源码的逐文件阅读（2026-11-28 至 12-01），<strong>没有经过本机运行</strong>；读法与此前各课一致——材料与实现不一致时以代码和测试为准，但代码结论也要等实测回执。</p>
+<ul>
+  <li><strong>测试声明数与历史记录能对上，但不是一回事</strong>：按源码清点，<code>tests/test_platform.py</code> 30 个 + <code>tests/test_evidence.py</code> 9 个 = 39；<code>bridge/test_client.py</code> 4 个；<code>worker.test.ts</code> 8 个（含 each 两项）；前端四个 spec 文件 8 + 5 + 14 + 6 = 33。<code>frontend/VALIDATION.md</code> 写的 28 项对应 evidence.spec 当时的 9 项，之后源码增加到了 14 项——这正是复习 Q54「33 个声明不能写 33 项通过」的现场。</li>
+  <li><strong>前端表单上限与后端校验不一致</strong>：实验页允许重复次数到 20、超时到 3600 秒、Token 上限到 1000000（<code>ExperimentsView.vue:42</code>）；后端只接受 1–10、10–600、256–16384（<code>contracts.py:87–102</code>）。超出时后端返回 400，<strong>以后端为准、失败关闭</strong>，但界面没有把契约边界同步过去。</li>
+  <li><strong>门禁标签 adopt / accept 不匹配</strong>：后端门禁取值是 <code>accept</code> / <code>hold</code>（<code>analysis.py:142</code>）；<code>StatusBadge.vue</code> 的标签表写的是 <code>adopt: 可采用</code>，前端测试夹具也用 <code>adopt</code>。历史数据里只出现过 hold，所以这个问题没有暴露；真出现 accept 时徽标会原样显示英文且不着色。</li>
+  <li><strong>人工评审表单只警告、不禁止</strong>：<code>ReviewPanel.vue</code> 在执行错误或程序失败时显示「人工通过不能覆盖」的提示，但表单仍可提交，后端也会把评审记录入库——<strong>阻止覆盖的是判定函数的顺序</strong>，不是表单。提示的状态列表里也没有 <code>interrupted</code>。这解释了为什么复习 Q51 的答案要落在规则上，而不是落在界面上。</li>
+  <li><strong>离线运行的程序检查会显示失败</strong>：离线回答是固定的演示文字。以种子题「权限与审批边界」为例，<code>contains policy.ts</code> 命中、<code>contains plan</code> 不命中、<code>no_tool_errors</code> 通过，于是 checks 里有一项 fail；但 outcome 仍是 unknown，因为离线在第一步就返回 unknown。读页面时要分清「检查项状态」和「最终结论」。</li>
+  <li><strong><code>contains</code> 检查是字面判断</strong>：<code>grade()</code> 只看值是否出现在回答里（<code>analysis.py:12</code>）。种子题的检查值多数也出现在题干里，照抄题干就能命中。它是与 0024「字面核验不等于语义成立」同构的边界：程序检查能挡住明显缺失，挡不住照抄。</li>
+  <li><strong>worker 路径没有 Skill 加载</strong>：<code>worker.ts</code> 与 <code>agent-runner.ts</code> 里，系统提示词由策略 system_prompt 与任务 prompt 拼成，工具只取 <code>registry.snapshot</code> 返回的受治理工具。<code>.pi/skills</code> 与 <code>.pi/agents</code> 只对交互入口有意义；要让 Skill 进入被评运行，必须先接到 worker 实际调用的入口。</li>
+  <li><strong><code>subagent</code> 不在受治理工具里</strong>：扩展只把 <code>registry.snapshot</code> 的工具注册进 pi（<code>coding-agent-extension.ts:84–107</code>）；<code>subagent</code> 是另一套机制，子任务内部工具是否经过同一 Runtime，本课无法从现有源码证明，标为待验证。</li>
+  <li><strong>价格缺失的两本账</strong>：平台汇总在价格缺失时把 <code>cost_usd</code> 标为 null（<code>analysis.py:52–53</code>）；但 worker 把缺失价格写成 0 交给 Codebase 侧配置（<code>worker.ts:85–87</code>）。如果 Codebase 的金额预算按这份配置计价，LoopGuard 的金额上限在价格未配置时可能不起作用——这是源码阅读推断，需实验⑤之后单独核对。</li>
+  <li><strong>文档与实现的路径不一致</strong>：<code>plans/TASK-003-评分与门禁.md</code> 把程序检查器的产物写成 <code>backend/judge.py</code>，实际 <code>grade()</code> 在 <code>backend/analysis.py</code>；<code>requirements/platform.md</code> 的 R7 称「失败聚类」，README 如实说明它是基于错误与检查证据的规则分组，不是已验证的根因。</li>
+  <li><strong>环境前置</strong>：快照里的 <code>codebase/</code> 没有 <code>node_modules</code>，也没有 <code>samples/</code> 目录，而 <code>config/platform.yaml</code> 的沙箱根指向 <code>../../samples/1_login_demo</code>——对应历史记录里那 1 项样例缺失失败。<code>bridge/client.py:49</code> 的 <code>threading.Event | None</code> 注解没有延迟求值，按源码推断 Python 3.9 会在导入时报错，这与 README 的 3.10+ 要求一致。</li>
+</ul>
+<div class="why-box"><strong>为什么把课程项目自己的不一致也拿出来讲？</strong>这一课的主线是「把规则接到真实链路」。上面每一条都是一个规则没有接到位的现场：契约没同步到表单、标签没跟上后端、文档没跟上代码、预算依赖一个被写成 0 的值。能找出这些，才说明你会问「这条规则到底由哪段代码执行」；找不出来，平台做得再漂亮也只是展示层。</div>
+
+<h3 id="sec9">9. 下一轮实验与面试视角</h3>
+<h4>9.1 平台交付以后，改动怎样变成下一轮实验</h4>
+<ol>
+  <li><strong>保留基线，复制候选。</strong>公共 Skill 更新或 Subagent 分工变化，要先接到平台真实调用的入口，再记录生效版本与父子 Trace；开发环境文件更新，不代表被评运行已经使用。</li>
+  <li><strong>一轮尽量只改一项。</strong>默认两条策略同时改了 Prompt 与检索，只能评价组合效果；要归因，就复制同一策略只改目标因素。</li>
+  <li><strong>失败回看记录。</strong>提出一个具体修改，复测原任务，再跑同类与旧任务（0026 的四层修复验证）。</li>
+  <li><strong>确认有效后补进回归任务集</strong>：把触发场景与验收条件固化为 Task，Skills 里的经验才有验证依据，分工策略也才能继续调整。</li>
+</ol>
+<p>笔记给的练习顺序是：先接入系统，用一个具体任务跑通流程；发现遗漏就补步骤与验收标准；需要分工再增加子任务；每完成一轮，把有效做法和验证结果沉淀下来（PPT 第七部分）。</p>
+
+<h4>9.2 两分钟主链</h4>
+<blockquote>这个项目里有两个层次要分开：开发与巡检用多 Agent 和 Skills，平台当前被评的是单 Agent 只读审查。接能力先找入口：pi 交互入口给人用，worker 经 buildPlatform 和 runManagedAgent 复用同一条受治理链，不另写 Loop；新增 Subagent 要同时治理外层委托和子任务内部工具。公共 Skills 放在会影响交付的步骤——开始前追问方案、PR 前查边界与实现、收到评论逐条核实；自建交付 Skills 让 PM 拆工作包、架构师先定 Task/Strategy/Experiment/Run/Review 契约、研发按包实现并用交接文件存事实、测试按原验收条件核对并保留真实失败。巡检七个角色，Supervisor 就是当前主 Agent，五个专家读同一份冻结源码，Report 无工具只做整理，关键结论由主 Agent 复核。平台先接通一题一策略一次运行的最小闭环：每次实验冻结源码、每次运行独立副本和新会话；判定先看执行状态，再看程序检查，最后才轮到语义评审，人工通过不能覆盖程序失败。读结果时按实际实现解释：completed 不等于 pass，Judge 是同模型自评，检索是关键词或 BM25，界面分层不是父子 Trace，max_tokens 不是实验总预算，取消不等于远端停止和费用为零。最后把改动变成下一轮实验：保留基线、复制候选、一轮只改一项、失败回流成回归任务。</blockquote>
+
+<h4>9.3 常见追问链（本章五问 + 本课三问）</h4>
+<ol>
+  <li><strong>「文件多为什么不直接拆？」</strong>——文件数量说明阅读范围，依赖关系才决定能否并行；先过三问：独立产出、不同信息、可合并，再比较收益与协调成本。</li>
+  <li><strong>「独立 Reviewer 为什么仍会错？」</strong>——独立会话减少先前结论干扰，不消除判断错误；发现要回到规则、调用链或独立探针核对，Report 不读源码就不算查证。</li>
+  <li><strong>「policy_id 写了为什么不等于生效？」</strong>——字段只是配置数据，限制由执行代码落实；同理，页面有「Token 上限」不代表它是总额，表单有上限不代表与后端一致。</li>
+  <li><strong>「程序读过 SKILL.md 为什么不等于模型看到？」</strong>——磁盘、程序对象、模型输入是三个环节；在本课更进一步：交互入口装了 Skill，worker 路径根本不经过它。</li>
+  <li><strong>「completed 为什么不等于 pass？」</strong>——执行状态与验收结论是两个字段；离线、错误、取消在第一步就返回 unknown，批次完成也不等于全题通过。</li>
+  <li><strong>「平台是用七个角色开发出来的，能评多 Agent 吗？」</strong>——当前不能：Trace 没有父子关联、任务契约和用量汇总；要先把这些接进被评运行的真实入口。</li>
+  <li><strong>「人工点了通过，为什么结果还是 fail？」</strong>——判定顺序把程序失败放在语义之前；人工评审只补语义判断，怀疑误判应修规则或证据后重新验收。</li>
+  <li><strong>「怎么知道被评运行用上新 Skill 了？」</strong>——先接到 worker 实际入口，记录版本或内容指纹，在实际请求与加载记录中核对，再看后续工具行为，并从相同起点做对照与回归。</li>
+</ol>
+
+<hr>
+
+<h2 id="part2">第二部分：检索式测验（10 题）</h2>
+<p>先独立作答再对答案。Q1–Q2 是 0026 间隔重测；Q3–Q4 考本课核心判断；Q5–Q10 换形式覆盖本章复习 Q45–Q56，按得分点严格自评，漏掉关键边界就算「部分对」。</p>
+<section class="quiz-section"><div id="quiz"></div></section>
+
+<hr>
+
+<h2 id="part3">第三部分：第二层实验——先写预期，再跑代码</h2>
+<p><strong>与此前各课不同：以下预期全部来自源码阅读，本机尚未运行。</strong>每一步先写下你的预期再执行；结果与预期不符时，以实测为准，把命令、输出和你的判断带回来讨论。所有写入都落在新的 <code>/tmp</code> 副本，不修改仓库快照。</p>
+
+<h3>公共准备：复制到独立目录</h3>
+<pre>export COURSE="/Users/chyu-wissfi/Projects/ai-agent-fullstack-training"
+export PY="${PY:-/Users/chyu-wissfi/miniconda3/envs/agentloop/bin/python}"   # 需要 Python 3.10+
+export WORK="$(mktemp -d /tmp/evallab-0027.XXXXXX)"
+cp -R "$COURSE/course_code/week05/5-5/EvalLab/." "$WORK/"
+export PATH="$(dirname "$PY"):$PATH"      # 让 npm 脚本里的 python3 用 3.12
+cd "$WORK/codebaseEval" &amp;&amp; python3 --version &amp;&amp; node --version</pre>
+<p>没有上述解释器时，把 <code>PY</code> 设成你自己的 Python 3.10+。<code>node --version</code> 需要是 22.19 以上。实验②不需要安装任何依赖、不需要 API key；实验①③④⑤需要先在 <code>codebase/</code> 安装 npm 依赖（联网）；实验⑥需要真实模型凭据并产生费用。</p>
+
+<ol>
+<li><strong>实验①：先留基线，再把测试数量对账</strong><br>
+<strong>先写预期</strong>：平台后端会报多少项测试？原 Codebase 能不能全绿？前端源码声明数和验证文档写的数一致吗？系统自带的旧 Python 能不能跑？<br>
+<pre># A. 原 Codebase 基线（联网安装依赖；npm ci 若报锁文件不同步，改用 npm install 并记录）
+cd "$WORK/codebase" &amp;&amp; npm ci
+npm run check; printf 'check_exit=%s\n' "$?"
+npm test &gt; "$WORK/codebase-test.log" 2&gt;&amp;1; printf 'test_exit=%s\n' "$?"
+tail -n 25 "$WORK/codebase-test.log"
+
+# B. 平台基线（Python 标准库 + 假 worker，不联网）
+cd "$WORK/codebaseEval"
+npm test &gt; "$WORK/platform-test.log" 2&gt;&amp;1; printf 'platform_exit=%s\n' "$?"
+tail -n 6 "$WORK/platform-test.log"
+npm run test:bridge &gt; "$WORK/bridge-py.log" 2&gt;&amp;1; printf 'bridge_py_exit=%s\n' "$?"
+tail -n 6 "$WORK/bridge-py.log"
+
+# C. Node worker（用 codebase 自己的 vitest）
+cd "$WORK/codebase"
+npm exec -- vitest run ../codebaseEval/bridge/worker.test.ts --root .. &gt; "$WORK/worker.log" 2&gt;&amp;1
+printf 'worker_exit=%s\n' "$?"; tail -n 12 "$WORK/worker.log"
+
+# D. 前端（联网）
+cd "$WORK/codebaseEval" &amp;&amp; npm --prefix frontend ci
+npm run test:frontend &gt; "$WORK/frontend-test.log" 2&gt;&amp;1; printf 'frontend_exit=%s\n' "$?"
+tail -n 8 "$WORK/frontend-test.log"
+npm run check &gt; "$WORK/frontend-check.log" 2&gt;&amp;1; printf 'check_exit=%s\n' "$?"
+npm run build &gt; "$WORK/frontend-build.log" 2&gt;&amp;1; printf 'build_exit=%s\n' "$?"
+
+# E. 对照：用系统自带的旧 python3 跑平台测试
+cd "$WORK/codebaseEval" &amp;&amp; /usr/bin/python3 -m unittest discover -s tests 2&gt;&amp;1 | tail -n 8</pre>
+<strong>预期（源码阅读，未运行）</strong>：A 的类型检查通过，测试保留 <code>kg_eval.test.ts</code> 一项因 <code>samples/</code> 缺失而失败——历史记录写 132 通过 1 失败，本机数量以实测为准，<strong>不要补造样例去掩盖</strong>。B 报 <code>Ran 39 tests</code> 与 <code>Ran 4 tests</code>。C 为 8 项。D 为 33 项（8 + 6 + 14 + 5），类型检查与构建通过。E 预期在导入 <code>bridge/client.py</code> 时报 <code>TypeError</code>（<code>threading.Event | None</code> 在 3.9 下不支持）。<strong>测试通过只证明平台代码在这些用例上的行为，不代表模型质量。</strong></li>
+
+<li><strong>实验②：判定优先级、门禁与契约边界（不依赖 Node）</strong><br>
+<strong>先写预期</strong>：程序全过 + 人工通过，但运行是离线——outcome 是什么？Judge 给 pass、之后人工给 fail——取谁？配对完整、改善 2 题，但有 1 题未知——门禁放行吗？实验表单能填的最大值，后端都接受吗？<br>
+<pre>cd "$WORK/codebaseEval"
+"$PY" - &lt;&lt;'PY'
+from backend import analysis, contracts
+
+def run(mode="live", status="completed", checks=None, judge=None):
+    return {"mode": mode, "execution_status": status, "outcome": "unknown",
+            "checks": [{"status": s} for s in (checks or [])], "judge": judge or {},
+            "metrics": {}, "strategy_id": "base", "task_id": "t", "trial": 1,
+            "source_hash": "h", "task": {"name": "t", "required": True}}
+
+cases = [
+    ("offline + 程序全过 + 人工通过", run("offline", checks=["pass"]), [{"status": "pass"}]),
+    ("live + 程序全过 + 未评审", run(checks=["pass"]), ()),
+    ("live + 程序全过 + Judge pass", run(checks=["pass"], {"status": "pass"}), ()),
+    ("live + Judge pass + 最新人工 fail", run(checks=["pass"], {"status": "pass"}),
+     [{"status": "pass"}, {"status": "fail"}]),
+    ("live + 程序 fail + 人工 pass", run(checks=["fail"], {"status": "pass"}), [{"status": "pass"}]),
+    ("live + 执行 error + 人工 pass", run(status="error", checks=["pass"]), [{"status": "pass"}]),
+    ("live + 程序全过 + Judge unknown", run(checks=["pass"], {"status": "unknown"}), ()),
+    ("live + 没有程序检查", run(checks=[]), ()),
+]
+for name, target, reviews in cases:
+    print(f"{analysis.outcome(target, reviews):8} &lt;- {name}")
+
+def pair(before_out, after_out, mode="live", status="completed"):
+    a = run(mode=mode, status=status, checks=["pass"])
+    a.update(id="a", experiment_id="e", outcome=before_out)
+    b = dict(a); b.update(id="b", strategy_id="cand", outcome=after_out)
+    exp = {"id": "e", "task_ids": ["t"], "strategy_ids": ["base", "cand"], "trials": 1,
+           "status": status, "mode": mode}
+    report = analysis.compare([a, b], exp, "base", "cand")
+    return report["summary"], report["gate"]["decision"]
+
+for label, args in [("live fail→pass", ("fail", "pass")), ("live pass→pass", ("pass", "pass")),
+                    ("live pass→fail", ("pass", "fail")), ("live pass→unknown", ("pass", "unknown")),
+                    ("offline fail→pass", ("fail", "pass", "offline")),
+                    ("live 实验未结束", ("fail", "pass", "live", "running"))]:
+    print(label, pair(*args))
+
+form = {"name": "x", "task_ids": ["t"], "strategy_ids": ["s"], "trials": 1,
+        "timeout": 120, "max_tokens": 4096}
+for key, value in [("trials", 20), ("timeout", 3600), ("max_tokens", 1000000)]:
+    try:
+        contracts.experiment({**form, key: value}); print(key, value, "accepted")
+    except ValueError as exc:
+        print(key, value, "-&gt;", exc)
+
+strategy = {"input_price": None, "output_price": None, "cache_price": None}
+messages = [{"usage": {"input": 10, "output": 2, "cacheRead": 0, "cacheWrite": 0}}]
+m = analysis.usage_metrics(messages, strategy, 1.2, [])
+print({k: m[k] for k in ("total_tokens", "known_tokens", "cost_usd", "known_cost_usd")})
+timed_out = run(status="error", checks=["pass"])
+timed_out.update(id="r1", error="TIMEOUT: worker 超时，进程组已终止")
+print(analysis.clusters([timed_out]))
+PY</pre>
+<strong>预期（源码阅读，未运行）</strong>：outcome 依次为 unknown、unknown、pass、fail、fail、unknown、unknown、unknown——离线与执行错误在第一步就返回；人工只影响第三步；最新人工结论优先于 Judge。门禁：fail→pass 与 pass→pass 为 accept，其余四种为 hold（退化、未知、离线、未结束各是一个独立条件）。表单的三个最大值（20 / 3600 / 1000000）全部被后端拒绝，提示「1 到 10」「10 到 600」「256 到 16384」。价格缺失时 total_tokens=12、cost_usd=None、known_cost_usd=0.0——Token 已知、费用未知，不填零。超时运行落入「执行超时」聚类。</li>
+
+<li><strong>实验③：接通最小闭环——一题、两策略、一次离线实验</strong><br>
+<strong>先写预期</strong>：离线运行的 execution_status 是什么？outcome 是什么？程序检查里会不会出现 fail？Judge 有没有执行？门禁是什么？概览里的成功率会不会把它算进去？<br>
+<pre># 公共小工具：后续三个实验共用
+cat &gt; "$WORK/evallab_api.py" &lt;&lt;'PY'
+import json, urllib.request
+BASE = "http://127.0.0.1:8791/api"
+def call(method, path, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(BASE + path, data=data, method=method,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.load(resp)
+def launch(name, tasks, strategies, trials):
+    return call("POST", "/experiments", {"name": name, "mode": "offline", "task_ids": tasks,
+        "strategy_ids": strategies, "trials": trials, "timeout": 120, "max_tokens": 1024})
+PY
+
+# 启动服务：数据目录指到副本，端口避开默认的 8765
+cd "$WORK/codebaseEval"
+EVAL_DATA_DIR="$WORK/eval-data" "$PY" -m backend.server --port 8791 &gt; "$WORK/server.log" 2&gt;&amp;1 &amp;
+echo $! &gt; "$WORK/server.pid"; sleep 2; cat "$WORK/server.log"
+
+"$PY" - &lt;&lt;'PY'
+import os, sys, time
+sys.path.insert(0, os.environ["WORK"])
+from evallab_api import call, launch
+state = call("GET", "/state")
+tasks = [t["id"] for t in state["tasks"]]
+strategies = [s["id"] for s in state["strategies"]]
+print("health=", state["health"]["node_ready"], state["health"]["credentials"])
+exp = launch("0027 最小闭环", tasks[:1], strategies, 1)
+while call("GET", "/state")["experiments"][0]["status"] in {"queued", "running", "cancelling"}:
+    time.sleep(1)
+state = call("GET", "/state")
+e = next(e for e in state["experiments"] if e["id"] == exp["id"])
+print("experiment=", e["status"], e["completed"], "/", e["total"])
+for light in state["runs"]:
+    full = call("GET", f"/runs/{light['id']}")
+    print("---", full["strategy"]["name"], "| rag_mode=", full["strategy"]["rag_mode"])
+    print("execution_status=", full["execution_status"], "| outcome=", full["outcome"], "| error=", full["error"])
+    print("checks=", [(c["id"], c["status"]) for c in full["checks"]])
+    print("judge=", full["judge"], "| retrieval=", len(full["retrieval"]))
+    print("metrics=", {k: full["metrics"][k] for k in
+          ("total_tokens", "known_tokens", "cost_usd", "tool_calls", "tool_errors")})
+    print("answer=", full["answer"][:44])
+    print("audit=", [(a.get("tool_name"), a.get("event_type"), a.get("code")) for a in full["audit"]])
+rep = call("GET", f"/compare?baseline={strategies[0]}&amp;candidate={strategies[1]}&amp;experiment={exp['id']}")
+print("compare=", rep["summary"], "| gate=", rep["gate"]["decision"], rep["gate"]["mode"])
+print("summary=", {k: state["summary"][k] for k in ("runs", "passed", "success_rate", "offline_runs")})
+PY
+kill "$(cat "$WORK/server.pid")"</pre>
+<strong>预期（源码阅读，未运行）</strong>：实验 completed、2/2。每次运行 execution_status=completed、outcome=unknown、error 为空；checks 为 <code>answer-0 pass、answer-1 fail、tools pass</code>（演示回答含 policy.ts、不含 plan）；judge 为空对象（离线不执行）；total_tokens 与 cost_usd 为 null、known_tokens=0；audit 里有 <code>read_file / tool_execution / OK</code>；基线 retrieval 为 0 条、BM25 策略最多 5 条。对比 summary 为 paired=1、unknown=1，门禁 hold。概览 runs=0、success_rate=null、offline_runs=2——<strong>离线运行单列，不进成功率分母</strong>。若页面没看到 Trace，按「worker 发没发 → Python 存没存 → API 返回没有 → 前端展示没有」逐段查。</li>
+
+<li><strong>实验④：取消与重启——未知怎样保留</strong><br>
+<strong>先写预期</strong>：对 18 次运行的实验点取消后，实验状态是什么？未开始的运行被标成什么、outcome 是什么？服务被强杀后重启，没跑完的运行会自动重跑吗？<br>
+<pre>cd "$WORK/codebaseEval"
+EVAL_DATA_DIR="$WORK/eval-data" "$PY" -m backend.server --port 8791 &gt; "$WORK/server.log" 2&gt;&amp;1 &amp;
+echo $! &gt; "$WORK/server.pid"; sleep 2
+
+"$PY" - &lt;&lt;'PY'
+import os, sys, time
+from collections import Counter
+sys.path.insert(0, os.environ["WORK"])
+from evallab_api import call, launch
+state = call("GET", "/state")
+tasks = [t["id"] for t in state["tasks"]]; strategies = [s["id"] for s in state["strategies"]]
+exp = launch("0027 取消", tasks, strategies, 3)          # 3 题 × 2 策略 × 3 次 = 18 次运行
+time.sleep(6)
+print("cancel 回执=", call("POST", f"/experiments/{exp['id']}/cancel", {})["status"])
+while True:
+    e = next(e for e in call("GET", "/state")["experiments"] if e["id"] == exp["id"])
+    if e["status"] not in {"queued", "running", "cancelling"}:
+        break
+    time.sleep(1)
+runs = [r for r in call("GET", "/state")["runs"] if r["experiment_id"] == exp["id"]]
+print("experiment=", e["status"], e["completed"], "/", e["total"])
+print("runs=", Counter((r["execution_status"], r["outcome"]) for r in runs))
+print("errors=", sorted({(r["error"] or "")[:16] for r in runs}))
+exp2 = launch("0027 重启", tasks, strategies, 3)
+print("已启动第二个实验=", exp2["id"], exp2["total"])
+PY
+sleep 4
+kill -9 "$(cat "$WORK/server.pid")"                       # 模拟服务崩溃
+EVAL_DATA_DIR="$WORK/eval-data" "$PY" -m backend.server --port 8791 &gt; "$WORK/server.log" 2&gt;&amp;1 &amp;
+echo $! &gt; "$WORK/server.pid"; sleep 3
+curl -s http://127.0.0.1:8791/api/state | "$PY" -c '
+import json, sys
+from collections import Counter
+s = json.load(sys.stdin)
+e = next(e for e in s["experiments"] if e["name"] == "0027 重启")
+runs = [r for r in s["runs"] if r["experiment_id"] == e["id"]]
+print("重启后 experiment=", e["status"], e["completed"], "/", e["total"])
+print("runs=", Counter((r["execution_status"], r["outcome"], r["error"]) for r in runs))
+'
+kill "$(cat "$WORK/server.pid")"</pre>
+<strong>预期（源码阅读，未运行）</strong>：取消回执为 cancelling，最终实验状态 cancelled。因为离线运行很快，6 秒时<b>可能已经全部完成</b>：这种情况下 18 次都是 completed/unknown，实验仍被标 cancelled——<b>取消只影响后续调度，不会改写已完成的事实</b>。若仍有未开始/正在跑的运行，它们会被标 cancelled/unknown（错误分别为「ABORTED: 实验已取消」与「ABORTED: 运行已取消」）。两种情况下都<strong>没有任何一次变成 pass</strong>。重启后第二个实验状态为 interrupted，未结束的运行被标 interrupted、outcome unknown、错误「服务重启，运行中断」，已完成的不变，<strong>不会自动重跑</strong>。被强杀的是 Python 服务；当时在跑的 worker 是独立进程组，可能自己跑完才退出，这正是「本地取消 ≠ 全部停止」的现场。</li>
+
+<li><strong>实验⑤：直接驱动 worker，核对它实际装配的治理配置</strong><br>
+<strong>先写预期</strong>：离线 worker 会读哪个文件？回答是谁写的？没有凭据时 live 会降级成离线吗？生成的 platform.yaml 里禁写、白名单、价格各是什么？<br>
+<pre>cd "$WORK/codebaseEval"
+"$PY" - &lt;&lt;'PY'
+import importlib.util, os, tempfile
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("bridge_client", "bridge/client.py")
+client = importlib.util.module_from_spec(spec); spec.loader.exec_module(client)
+root = Path(tempfile.mkdtemp(prefix="run-", dir=os.environ["WORK"]))
+def payload(mode):
+    return {"workspace": str(client.CODEBASE), "run_dir": str(root / mode),
+            "task": {"prompt": "说明 src/policy.ts 的权限判断"},
+            "strategy": {"system_prompt": "只读审查策略", "model": "test-model",
+                         "base_url": "http://127.0.0.1:1", "api_key_env": "EVAL_0027_MISSING_KEY"},
+            "mode": mode, "max_tokens": 1024, "timeout": 60}
+events = []
+result = client.run_worker(payload("offline"), on_event=events.append)
+print("offline execution_status=", result["execution_status"])
+print("providers=", [m["provider"] for m in result["messages"]])
+print("audit=", [(r.get("tool_name"), r.get("event_type"), r.get("code")) for r in result["audit"]])
+print("answer=", result["result"].get("final_answer", "")[:40])
+print("events=", sorted({e.get("type") for e in events}))
+result = client.run_worker(payload("live"))
+print("live execution_status=", result["execution_status"], "| messages=", len(result["messages"]))
+print("live error=", result["result"].get("error"))
+config = next((root / "offline").glob("governance-*/platform.yaml")).read_text(encoding="utf-8")
+keys = ("deny_write", '"**"', "allow_write", "eval-bridge", "list_files", "git_status",
+        "max_tokens", "max_duration_ms", "enabled", "mode:", "_per_million", "test_command")
+for line in config.splitlines():
+    if any(key in line for key in keys):
+        print("  |", line)
+PY</pre>
+<strong>预期（源码阅读，未运行）</strong>：离线 execution_status=completed；两条消息的 provider 都是 <code>managed-script</code>；audit 含 <code>read_file / tool_execution / OK</code>；回答以「离线脚本演示：已尝试通过真实 Runtime 读取 src/policy.ts」开头；事件类型含 start、decider、message、tool_execution_start/end、result。live 在缺凭据时 execution_status=error、messages 为空、错误含「MODEL_UNAVAILABLE … live 禁止降级」。<strong>降级被禁止</strong>。生成的配置里：<code>deny_write</code> 含 <code>"**"</code>、<code>allow_write</code> 为空、白名单只有六件只读工具、max_tokens 1024、max_duration_ms 60000、memory 与 rag 的 enabled 为 false、三个 <code>_per_million</code> 价格都是 0（本探针没有传价格）。最后一项请对照第 8 节「价格缺失的两本账」自己判断：这个 0 会影响哪一层？</li>
+
+<li><strong>实验⑥（可选加餐，未验证）：真实模型 + 单变量比较</strong><br>
+需要 <code>DEEPSEEK_API_KEY</code>、联网与费用预算；密钥只放环境变量，不写进界面，不贴进对话。<br>
+<pre>cd "$WORK/codebaseEval"
+# export DEEPSEEK_API_KEY="自行填写"
+EVAL_DATA_DIR="$WORK/eval-data" "$PY" -m backend.server --port 8791 &gt; "$WORK/server.log" 2&gt;&amp;1 &amp;
+echo $! &gt; "$WORK/server.pid"; sleep 2
+"$PY" - &lt;&lt;'PY'
+import os, sys
+sys.path.insert(0, os.environ["WORK"])
+from evallab_api import call
+state = call("GET", "/state")
+base = next(s for s in state["strategies"] if s["rag_mode"] == "off")
+copy = {k: v for k, v in base.items() if k != "id"}       # 不带 id 才是新建，带了会覆盖原策略
+copy.update(name="BM25 单变量", rag_mode="bm25")           # Prompt、模型、价格全部沿用基线
+saved = call("POST", "/strategies", copy)
+exp = call("POST", "/experiments", {"name": "BM25 单变量", "mode": "live",
+    "task_ids": [state["tasks"][0]["id"]], "strategy_ids": [base["id"], saved["id"]],
+    "trials": 3, "timeout": 180, "max_tokens": 4096})
+print("experiment=", exp["id"], "| 预计 Agent 运行", exp["total"], "次")
+PY
+# 等实验结束后，在界面「回归对比」选这个实验、基线与新策略，查看逐题结果、未知、Judge 与费用
+kill "$(cat "$WORK/server.pid")"</pre>
+<strong>先写预期再跑</strong>：2 策略 × 1 题 × 3 次 = 6 次 Agent 运行，另有最多 6 次 Judge 请求。历史联网记录里，一次因 <code>MAX_TOOL_CALLS</code> 以 error 结束，一次 completed 但 Judge 因读取证据被截断返回 unknown——所以不要预期会得到 accept。价格未配置时费用为 null。重点看三件事：每题三次 Trial 是否稳定、Judge 的理由是否引用了真实证据键、BM25 单变量与基线相比逐题是改善、持平、退化还是未知。</li>
+</ol>
+
+<h2>回读与验证指引</h2>
+<ul>
+  <li><strong>本课原题回读</strong>：<a href="../course_code/week05/第五章 学习笔记.md">第五章笔记</a> 5.5 一至七（行 1742–2313）。本章复习 Q45–Q56 已换形式纳入：Q45/Q46→本课 Q5，Q47→Q6，Q48/Q49→Q7，Q50/Q51→Q8（Q1 加练人工不覆盖），Q52/Q53→Q9（Q3 加练 max_tokens），Q54/Q55/Q56→Q10（Q4 加练 Skill 接入证明）。参考答案在笔记行 2677–2733。</li>
+  <li><strong>代码回读顺序</strong>：先读 <code>codebaseEval/README.md</code> 的「判定规则」与「当前边界」，再读 <code>design/architecture.md</code> 与 <code>requirements/platform.md</code>；然后按调用链读 <code>backend/server.py → engine.py → bridge/client.py → bridge/worker.ts → codebase/src/cli.ts → platform.ts → pi/agent-runner.ts</code>；判定读 <code>backend/analysis.py</code>，输入校验读 <code>backend/contracts.py</code>；最后读 <code>tests/</code>、<code>check/validation.md</code> 与 <code>plans/</code>，对照历史记录与本机回执。</li>
+  <li><strong>跨课连线</strong>：0023（七角色是主从委托，Supervisor 就是主 Agent，局部与全局两本预算）；0024（子任务九项契约、聚合保留冲突与未完成——Report 的职责）；0025（目录不等于正文，Skill 更新要用固定任务与干净会话比较）；0026（Task/Trial/Grader/Trace/Outcome 在平台里对应 Task/Experiment 中的重复运行/程序检查与 Judge/Run.trace 与 audit/outcome，completed 不等于 pass）；0014/0016（模型建议、程序把关，状态与结论分开）；0017/0018（实际请求才是本轮输入）。</li>
+  <li><strong>口径提醒</strong>：① 笔记与 PPT 的平台数字是历史记录，本课实验预期是源码阅读，两者都不是你的运行事实；② 开发层的多 Agent 与 Skills，不等于被评运行用了它们；③ completed、outcome、gate 是三个维度；④ 离线单列、未知不填零或通过；⑤ max_tokens、LoopGuard、Judge 限制三层分开；⑥ 取消只证明本地进程组终止；⑦ 两条种子策略只能比较组合；⑧ 角色目录、公共技能包以实际文件为准。</li>
+</ul>
+
+<h2>本课原始材料（primary source）</h2>
+<ul>
+  <li><a href="../course_code/week05/第五章 学习笔记.md"><code>course_code/week05/第五章 学习笔记.md</code></a> 5.5（行 1742–2313）+ 本章总结（行 2317–2345）+ 章复习 Q45–Q56 与答案（学生版学习笔记，术语与验收第一材料）</li>
+  <li><a href="../course_code/week05/5-ppt/5.5 PPT/5.5 PPT.md"><code>5-ppt/5.5 PPT/5.5 PPT.md</code></a> + <a href="../course_materials/week05/5-5.pdf"><code>course_materials/week05/5-5.pdf</code></a>（教师材料，补充角色配置示例、PM 提示词与练习顺序）</li>
+  <li><a href="../course_code/week05/5-5/EvalLab/codebaseEval/README.md"><code>5-5/EvalLab/codebaseEval/README.md</code></a>（平台口径第一出处：启动、判定规则、当前边界）与 <a href="../course_code/week05/5-5/EvalLab/codebaseEval/check/validation.md"><code>check/validation.md</code></a>（2026-10-30 历史验收记录）</li>
+  <li><a href="../course_code/week05/README.md"><code>course_code/week05/README.md</code></a>（五个小节与代码目录总览）</li>
+</ul>
+
+<p>速查卡：<a href="../reference/eval-platform-delivery.html"><strong>Eval 平台交付与判定清单</strong></a>——复习时按入口与治理、交付链、七角色、五对象、判定优先级、六个易错口径、预算三层、取消与未知、回归门禁、源码阅读边界逐项自问。</p>
+
+<div class="ask-reminder">
+  <strong>卡住了就问你的 agent。</strong>为什么交互入口装了 Skill 不代表 worker 用上了、为什么 Report 不给工具、为什么人工通过了结果还是 fail、为什么离线实验检查项有 fail 但结论是 unknown、为什么取消后费用不是零、为什么 33 个声明不能写 33 项通过、怎样单独验证 BM25——任何一处不清楚，都直接回来问。实验结果与预期不符时，把命令和输出贴过来，我们先判断是课件预期错了、环境不同，还是课程实现本身有问题。
+</div>
+
+<div class="lesson-footer">
+  Week05 主题课序列：<a href="./0023-multi-agent-subagent.html">1/5 Multi-Agent 与 Subagent（0023）</a> · <a href="./0024-subagent-task-contract.html">2/5 Subagent 任务委托（0024）</a> · <a href="./0025-skill-reusable-capability.html">3/5 Skill（0025）</a> · <a href="./0026-agent-evaluation-regression.html">4/5 Agent 评测（0026）</a> · <strong>5/5 项目五（本课，5-5，结课课）</strong><br>
+  前课回顾：<a href="./0026-agent-evaluation-regression.html">0026 Agent 评测</a> 给出标准、证据、归因与版本门禁；本课把这些装进一个可操作的平台，并要求每条规则都接到真实调用链。<br>
+  <strong>本课通过条件</strong>：① Q1–Q2 重测全对，Q3–Q10 至少答对 7/8；② 实验①–⑤ 在本机跑通并与预期逐条对账（不符处记录并反馈），实验②–⑤先写预期再运行；③ 不看稿 2 分钟讲清「两个层次 → 两条入口与治理两层 → 公共与自建 Skills → 七角色巡检 → 四个契约与最小闭环 → 判定优先级 → 六个易错口径 → 下一轮实验」，并脱稿复述本章五条判断；④ 对照本章复习 Q1–Q56 全量自测。真实模型实验为可选加餐，不把未运行结果写成已验证。
+</div>
+
+</main>
+
+<script>
+QuizApp.mount(document.getElementById('quiz'), {
+  questions: [
+    {
+      type: 'choice',
+      concept: '【重测·0026】人工通过不覆盖程序失败',
+      section: '0026 间隔重测',
+      notesRef: '0026 精讲第 5 节 + 本课第 6 节 + 第五章复习 Q51',
+      question: '一次 live 运行因工具报错使 no_tool_errors 检查失败。评审人认为报告写得好，提交了人工「通过」。平台最终的 outcome 是什么？',
+      options: [
+        '人工通过可以覆盖程序失败',
+        '人工结论只补语义不盖失败',
+        '重评之后结果即可改成通过',
+        '删除评审记录才算真正失败'
+      ],
+      answer: 1,
+      explanation: '判定顺序是先执行状态、再程序检查、最后语义评审。程序检查失败在第二步就返回 fail，人工评审只参与第三步。评审记录会被保存，但改不了这个事实。'
+    },
+    {
+      type: 'choice',
+      concept: '【重测·0026】改善不等于可采用',
+      section: '0026 间隔重测',
+      notesRef: '0026 精讲第 7 节 + 本课图 8 + 第五章复习 Q50',
+      question: '候选与基线在同一个 live 实验里配对完整：改善 2 题、持平 1 题，另有 1 题核心任务的候选结果为 unknown。门禁怎样决定？',
+      options: [
+        '改善多于退化所以直接采用',
+        '未知按一半通过折算后采用',
+        '核心未知未解决应保持暂缓',
+        '只要配对完整了就可以放行'
+      ],
+      answer: 2,
+      explanation: 'accept 要同时满足配对完整、核心任务全 pass、没有退化、没有未知、live 模式。这里「出现未知」和「核心任务非 pass」两个条件各自成立，任一个都足以 hold。'
+    },
+    {
+      type: 'choice',
+      concept: 'max_tokens 的作用范围',
+      section: '5-5 六',
+      notesRef: '第五章笔记行 2229–2237 + 复习 Q53',
+      question: '实验页把「Token 上限」从 4096 调到 16384。按当前实现，这项设置实际限制的是什么？',
+      options: [
+        '被评模型每次响应的输出量',
+        '整个实验全部消耗的总预算',
+        '评审与重评累计的全部开销',
+        '全部重复运行合计输入上限'
+      ],
+      answer: 0,
+      explanation: '它只限被评 Agent 每次模型响应的输出。累计轮次、工具调用、Token、金额与时限来自 Codebase 的 LoopGuard；Judge 有自己的输出上限和超时。三者互不共享。'
+    },
+    {
+      type: 'choice',
+      concept: 'Skill 进入被评运行的证明',
+      section: '5-5 一 / 六',
+      notesRef: '第五章笔记行 2287 + 复习 Q56 + 本课第 8 节',
+      question: '开发时给 pi 交互入口装了一个新 Skill。要证明平台里的被评运行也用上了它，哪项才算证据？',
+      options: [
+        '开发目录中出现了新的文件',
+        '启动日志显示技能目录发现',
+        '模型在回答里说用过该技能',
+        '请求与加载记录加后续行为'
+      ],
+      answer: 3,
+      explanation: '先接到平台实际调用的入口，记录生效版本或内容指纹，在实际请求与加载记录中核对，再看后续工具行为是否按方法执行，并从相同起点做对照与回归。前三项分别只是文件存在、目录可见、模型自述。'
+    },
+    {
+      type: 'short',
+      concept: '入口关系与两层治理',
+      section: '5-5 一',
+      notesRef: '第五章笔记行 1762–1800 + 复习 Q45–Q46（答案行 2677–2683）',
+      question: 'pi 交互入口与 worker 调用的受治理入口是什么关系？为什么 subagent 外层和子任务内部工具都要经过治理？结合 worker 的实际装配说明：为什么「开发时装了什么」不等于「被评运行用了什么」。',
+      hint: '先说两条路径各给谁用、共享什么，再说外层放行管不到什么，最后对照 worker 重写的那份配置。',
+      modelAnswer: '<strong>得分点：</strong>① 两条路径用途不同：交互入口启动 pi 界面，供开发时加载 Skills、委托子任务；平台由 Python 调 Node worker，经 buildPlatform → runManagedAgent 运行被评任务；两者复用同一套 Runtime、策略与 LoopGuard，不另写 Loop；② 只检查「允许委托」回答不了子 Agent 随后能做什么；外层通过后若子进程可直连读写或执行命令，就绕过了原有治理。委托范围先查，子任务内部每次调用继续过参数、路径、权限、预算与审计，并保留可信身份和父子运行关联；父子关联、预算累计、审批、审计要接回原链路，不能只加一个新函数；单 Agent LoopGuard 不会自动累计子任务消耗；③ worker 每次运行重写配置：只开六件只读工具、身份固定为 reviewer/plan、整个副本禁写、关闭共享记忆与 rag_query、不执行仓库测试命令；系统提示词由策略 system_prompt 与任务 prompt 拼成；④ 所以交互环境装了 Skill 或角色，不证明 worker 路径也加载——要让方法进入被评运行，必须先接到 worker 实际调用的入口。漏掉「同一套受治理能力」或「内部工具仍需治理」算部分对。'
+    },
+    {
+      type: 'short',
+      concept: '五对象契约与两个状态',
+      section: '5-5 三',
+      notesRef: '第五章笔记行 1978–2004 + 复习 Q47（答案行 2685–2687）',
+      question: '为什么架构师要先统一 Task、Strategy、Experiment、Run、Review 五个对象？execution_status 与 outcome 为什么要分开，前端据此应遵守什么规则？',
+      hint: '先说五层执行者共用什么，再逐个对象说它定义什么，最后说两个状态各回答什么问题。',
+      modelAnswer: '<strong>得分点：</strong>① 让前端、后端、worker 和评分使用同一套对象与状态含义，避免一层把「执行结束」解释成另一层的「验收通过」，也让并行实现有共同接口；② Task 定义题目、标签、核心标记、程序检查、Rubric 与版本；Strategy 定义 Prompt、模型、API、检索和价格，凭据只存环境变量名；Experiment 组织本批运行，含重复次数、预算、进度与固定输入快照；Run 保存一次实际执行的题目与策略快照、源码哈希、回答、Trace、检查和用量；Review 保存人工评审者、结论、理由与追加历史，Judge 结果单独保存；③ execution_status 表示执行怎样结束，outcome 表示验收结论；提前明确版本、关联 ID、错误格式与边界值；④ 前端只展示后端字段，不根据「有回答」自行推断通过，成功率等统计由 API 按明确口径统一返回；⑤ 契约修改由主 Agent 协调所有执行者，缺 API 先补契约再开工，不把不完整设计交给两边各自猜。只列对象名不说状态含义算部分对。'
+    },
+    {
+      type: 'short',
+      concept: '七角色巡检与交叉验证',
+      section: '5-5 五',
+      notesRef: '第五章笔记行 2035–2122 + 复习 Q48–Q49（答案行 2689–2695）',
+      question: '七角色流程里哪个角色不需要另外启动？Report 不读源码时，谁负责确认引用和关键结论？为什么五份报告合并不等于交叉验证？',
+      hint: '按「谁统筹 → 专家交回什么 → Report 做什么 → 主 Agent 做什么 → 交叉验证还差哪一步」回答。',
+      modelAnswer: '<strong>得分点：</strong>① Supervisor 不需要另外启动，当前主 Agent 就承担；加上五个专家和一个 Report 共七个角色，再套一层主管通常只多一次上下文传递和调度；② 先写分工再接调度：五专家对同一份冻结源码并行检查，视角不同，交回范围、问题、文件位置、原文依据、影响和建议，并保留冲突、待确认与未覆盖；没有覆盖率不估算百分比，没有测量不写已确认瓶颈；③ Report 只接收任务中附带的结果和证据位置，不读文件、不执行命令、不再委派，负责整理来源、重复、冲突和未完成项，不能声称独立查证；④ 关键来源复核由专家和主 Agent 完成：主 Agent 回到当前源码、规则或独立探针补证据，再决定补查、修复或接受，最终报告与共享进度由主 Agent 统一写；⑤ 交叉验证需要专家实际检查争议发现的步骤，合并五份报告没有这一步；专家超时就保留缺口，相反结论回到调用链和证据，不靠投票。'
+    },
+    {
+      type: 'short',
+      concept: '离线三状态与人工评审边界',
+      section: '5-5 六',
+      notesRef: '第五章笔记行 2144–2158、2207–2211 + 复习 Q50–Q51（答案行 2697–2703）',
+      question: '一次离线实验可以同时出现 completed、outcome unknown、门禁 hold，三者各表示什么？人工通过为什么不能覆盖程序失败或执行错误？',
+      hint: '把三个词分别翻译成「怎样结束」「是否满足要求」「能否放行」，再说明人工评审站在判定顺序的哪一步。',
+      modelAnswer: '<strong>得分点：</strong>① completed 表示执行或批次处理结束：Run.execution_status=completed 是单次正常结束，Experiment.status=completed 是整批处理完，内部仍可能有失败或未知，批次完成不能转成全题通过；② offline 用 mock 决策器按固定脚本经真实 Runtime 读一次 src/policy.ts，返回标记为演示的固定回答，证明桥接、Runtime 与记录链路，不证明真实模型完成题目，所以 outcome 保持 unknown，不计入真实成功率（统计只算 live，离线单列）；即使某些程序检查项显示通过甚至失败，最终结论在第一步就定为 unknown；③ hold 表示门禁暂缓，离线实验永远不放行；④ 判定顺序是先执行状态、再程序检查、最后语义评审；人工评审只承担语义判断，改不了运行错误、取消、超时、中断或程序断言失败；⑤ 怀疑程序误判应复核并修正评分规则或证据后重新验收，保留修改依据，不直接把失败改成通过；Judge 与人工分歧保留，有人工记录时取最新一条。把 unknown 说成失败或通过算没答上。'
+    },
+    {
+      type: 'short',
+      concept: 'Judge、检索、Trace、预算与取消的边界',
+      section: '5-5 六',
+      notesRef: '第五章笔记行 2213–2245 + 复习 Q52–Q53（答案行 2705–2721）',
+      question: '当前平台的 Judge、RAG、Trace、取消分别有哪些能力边界？为什么 max_tokens 不是整个实验的总预算？',
+      hint: '四项各说「它能做什么、不能证明什么」，再把三层预算分开。',
+      modelAnswer: '<strong>得分点：</strong>① Judge：用被评策略的同一模型、端点和凭据另发请求核对提供的证据，是同模型自评，可能有偏差，不是独立模型审查，也不执行被评仓库测试；证据截断或不足必须 unknown，重要结论仍需人工定标；② 检索：对 Markdown、YAML 做关键词或 BM25，召回片段要回到原资料并与源码核对，规则与源码现状要区分；不能因为策略页出现 RAG 就假定有向量、混合与重排；③ Trace：按运行、轮次、模型消息和工具组织单次运行记录，尚未形成多 Agent 父子 Trace 与总用量关联；④ 取消：能终止 Node worker 进程组并停止后续调度，但已启动的 Judge 不接实验取消信号，本地停止也不能证明供应商停止计费；已知用量保留，不能确认的总量标未知；⑤ max_tokens 只限被评 Agent 每次模型响应的输出；一个 Agent 会多轮调用并消耗输入 Token，另有多个 Trial 和 Judge 请求；累计限制来自 LoopGuard，Judge 有自己的限制，整体预算要由平台或调度层汇总并强制执行。四项缺两项以上算部分对。'
+    },
+    {
+      type: 'short',
+      concept: '下一轮实验与全章收口',
+      section: '5-5 六·8 + 本章总结',
+      notesRef: '第五章笔记行 2267–2289、2317–2345 + 复习 Q54–Q56（答案行 2723–2733）',
+      question: '源码里有 33 个测试声明，为什么不能写「33 项通过」？两条默认策略同时改了 Prompt 和检索，怎样单独验证 BM25？开发环境新增 Skill，怎样证明平台真实运行也用了它？最后脱稿复述本章五条判断。',
+      hint: '前两问各给一条操作，第三问按「接入 → 留版本 → 核对请求 → 看行为 → 对照回归」答，最后逐节复述。',
+      modelAnswer: '<strong>得分点：</strong>① 声明数只说明源码里写了多少条，不证明它们已被发现、执行并通过；运行还可能跳过、失败、依赖缺失或启动错误；要对当前版本实际执行并保存结果再报通过数，历史 28 项通过也不能改写成当前 33 项通过；② 复制同一条策略只改检索配置，固定 Prompt、模型、工具、预算、题目与源码快照、评分规则，对相同任务重复运行，比较逐题结果、引用、耗时与费用；默认两条同时改两项时只能评价组合效果；③ 先把 Skill 接到平台实际调用的入口（当前 worker 不经过交互界面），记录实际生效版本或内容指纹，在请求与加载记录中核对显式展开或自动读取，检查后续工具行为是否按方法执行，最后从相同起点做对照和回归；开发目录多一个文件或模型声称用过都不能单独证明；④ 五条判断：5.1 分工先看任务边界和收益——独立任务、不同信息和可合并结果才值得拆；5.2 委托要能验收——任务交清楚，执行由程序记录，结论回到当前快照和证据；5.3 方法要能复用也要能验证——目录帮助选择，正文指导动作，当前规则和权限另行确认；5.4 修改要有比较依据——原问题、同类场景、旧能力与成本一起检查再决定采用；5.5 项目要把规则接到真实链路——开发时的分工、平台中的被评运行和最终判定各有明确职责。五条判断缺两条以上算部分对。'
+    }
+  ]
+});
+</script>
+</body>
+</html>

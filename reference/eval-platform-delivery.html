@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>速查卡 · Eval 平台交付与判定清单</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="lesson-kicker">Reference · Week05 5-5 · 固定术语来自第五章学习笔记</p>
+<h1>Eval 平台交付与判定清单</h1>
+<div class="lesson-meta">
+  <strong>用途</strong>：把「平台能打开」变成「规则真的接到了执行链、结果能被正确解释」。<br>
+  <strong>配套课程</strong>：<a href="../lessons/0027-eval-platform-capstone.html">0027 项目五：Skills、多 Agent 与 Eval Web 平台（结课课）</a>；前置卡：<a href="./agent-evaluation-regression.html">评测、归因与回归</a>、<a href="./skill-reusable-capability.html">Skill 加载与版本治理</a>。<br>
+  <strong>第一材料</strong>：<a href="../course_code/week05/第五章 学习笔记.md">第五章学习笔记</a> 5.5（行 1742–2313）、本章总结（行 2317–2345）与章复习 Q45–Q56。<br>
+  <strong>边界</strong>：代码结论来自对 <a href="../course_code/week05/5-5/EvalLab/codebaseEval/README.md">EvalLab 源码</a>的静态阅读（2026-11-28）；<strong>本机尚未运行</strong>，以实测回执为准。
+</div>
+
+<h2>1. 先分两个层次</h2>
+<pre>开发与巡检层：多 Agent + Skills
+  主 Agent（Supervisor）→ 五专家并行 → Report → 交付平台
+平台被评层：当前是单 Agent
+  Eval Web → Python 调度 → Node worker → 单 Agent 只读审查</pre>
+<p>开发时用了七个角色，不等于平台能评多 Agent；要评，还需接入父子运行、任务契约、各自版本与用量汇总。</p>
+
+<h2>2. 入口与两层治理</h2>
+<table>
+  <tr><th>入口</th><th>用途</th><th>共享什么</th></tr>
+  <tr><td><code>npm run cli</code>（交互）</td><td>人：Skills、Subagent、写需求与设计</td><td rowspan="2">同一套 Runtime、策略、LoopGuard、审计</td></tr>
+  <tr><td><code>agent</code> 子命令 / worker</td><td>程序：平台的一次 Run</td></tr>
+</table>
+<ol>
+  <li><strong>外层</strong>：检查委托范围、身份与父任务。</li>
+  <li><strong>内层</strong>：子任务每次工具调用继续过参数、路径、权限、预算与审计。</li>
+  <li>父子运行关联、预算累计、审批与审计要接回原链路，不能只加一个函数；单 Agent LoopGuard 不自动汇总子任务。</li>
+</ol>
+<p><strong>worker 路径实际装配</strong>（<code>bridge/worker.ts</code>）：六件只读工具、reviewer/plan 身份、整个副本禁写、关闭共享记忆与 <code>rag_query</code>、不执行仓库测试、系统提示词 = 策略 system_prompt + 任务 prompt。交互环境装了 Skill，<strong>不证明</strong> worker 加载了它。</p>
+
+<h2>3. Skills：公共四个时机 + 自建四段交接</h2>
+<pre>公共：开始前（grill-me / audit-ticket / deep-research）
+      PR 前（security-review → code-review/ultrareview → simplify）
+      收到评论（address-pr-comments：逐条核实）
+      定期（architecture / security / audit-instructions / 文档核对）</pre>
+<ol>
+  <li><strong>PM</strong>：拆工作包——输入、产物、依赖、验收条件。</li>
+  <li><strong>架构师</strong>：先定五对象契约与状态含义，再并行实现。</li>
+  <li><strong>研发</strong>：按包实现，交接文件保存产物、命令、结果、未完成项；主 Agent 统一写共享进度。</li>
+  <li><strong>测试</strong>：按原验收条件核对代码、API 与运行记录；没有运行不写通过，已有与新增失败分开。</li>
+</ol>
+<p>三个使用经验：每次给具体对象并核对用途依赖；先解决会返工的缺口，不机械串行；更新后用固定任务与干净会话比较发现、证据、误报、成本。</p>
+
+<h2>4. 七角色巡检</h2>
+<table>
+  <tr><th>角色</th><th>交回什么</th></tr>
+  <tr><td>Supervisor = 当前主 Agent</td><td>安排、补查项、最终结论（不需要另起一层主管）</td></tr>
+  <tr><td>Architecture</td><td>调用关系、边界与建议</td></tr>
+  <tr><td>Test</td><td>已有测试能证明什么、还缺什么</td></tr>
+  <tr><td>Security</td><td>触发条件、源码依据、影响</td></tr>
+  <tr><td>Performance</td><td>风险位置、测量依据或测量计划</td></tr>
+  <tr><td>Documentation</td><td>过期、不一致、缺失内容</td></tr>
+  <tr><td>Report（无工具）</td><td>保留来源、冲突、优先级与未验证项的草稿</td></tr>
+</table>
+<p>先接通单个 Architecture 子任务，再五方向并行；报告最后，失败清单也交给 Report；主 Agent 复核关键结论。五份报告合并不等于交叉验证。</p>
+
+<h2>5. 五对象与两个状态</h2>
+<table>
+  <tr><th>对象</th><th>定义</th></tr>
+  <tr><td>Task</td><td>题目、标签、核心标记、程序检查、Rubric、版本</td></tr>
+  <tr><td>Strategy</td><td>Prompt、模型、API、检索、价格；凭据只存环境变量名</td></tr>
+  <tr><td>Experiment</td><td>题目、策略、重复次数、预算、进度、固定输入快照</td></tr>
+  <tr><td>Run</td><td>本次题目与策略快照、源码哈希、回答、Trace、检查、用量</td></tr>
+  <tr><td>Review</td><td>评审者、结论、理由、追加历史；Judge 单独保存</td></tr>
+</table>
+<pre>execution_status：执行怎样结束（completed / error / cancelled / interrupted）
+outcome：验收结论（pass / fail / unknown）
+gate：是否放行（accept / hold）
+前端只展示后端字段，不由「有回答」推断通过</pre>
+
+<h2>6. 判定优先级（analysis.py）</h2>
+<pre>① 执行状态：非 completed、或 offline → unknown
+② 程序检查：任一 fail → fail；没有 checks 或非 pass → unknown
+③ 语义评审：有人工记录取最新，否则取 Judge；
+   pass/fail → 对应结论；未执行 / error / unknown → unknown</pre>
+<p>人工评审只进入第 ③ 步，改不了 ① 和 ② 的事实。表单可以提交，但判定函数会把程序失败保持在 fail。</p>
+
+<h2>7. 六个易错口径</h2>
+<table>
+  <tr><th>说法</th><th>实际含义</th></tr>
+  <tr><td>Run completed</td><td>单次执行正常结束；不是业务通过</td></tr>
+  <tr><td>Experiment completed</td><td>整批处理结束；内部仍可有失败或未知</td></tr>
+  <tr><td>Judge</td><td>被评策略同一模型、端点、凭据另发请求；同模型自评</td></tr>
+  <tr><td>RAG</td><td>Markdown/YAML 的关键词或 BM25；不是向量检索，也不是 Agent 调工具</td></tr>
+  <tr><td>Trace 层级</td><td>单次运行的消息/轮次/工具组织；不是多 Agent 父子 Span</td></tr>
+  <tr><td>max_tokens</td><td>被评 Agent 每次响应的输出上限；不是实验总预算</td></tr>
+</table>
+
+<h2>8. 三层预算、取消与未知</h2>
+<pre>实验页 max_tokens        → 每次 Agent 响应的输出（256–16384）
+Codebase LoopGuard      → 累计轮次、工具调用、Token、金额、时限
+Judge 自身上限           → 输出 2048 / 90 秒预算；不共享 Agent 预算，不接取消</pre>
+<ol>
+  <li>取消：Python 置取消事件 → 对 worker 进程组 SIGKILL → 后续运行标取消。</li>
+  <li>已收到 usage 保留；总量与费用不能确认则 null，不填 0。</li>
+  <li>重启：running/queued → interrupted，不自动重跑收费实验。</li>
+  <li>本地进程退出 ≠ 供应商停止计费；页面「已取消」只证明本地已终止。</li>
+  <li>离线：mock 决策器经真实 Runtime 读一次 <code>src/policy.ts</code>，回答是演示文字；outcome 恒为 unknown，单列不进成功率。</li>
+</ol>
+
+<h2>9. 回归门禁（compare）</h2>
+<pre>配对条件：同一实验 · 同任务快照 · 同源码 hash · 同 trial
+accept 需同时：配对完整 · 核心任务全 pass · 无退化 · 无未知 · live
+否则 hold；离线实验永远 hold</pre>
+<p>默认两条种子策略同时改了 Prompt 与检索 → 只能比较组合。要单独验证 BM25：复制同一策略，只改检索配置，固定其余条件与评分规则，重复 Trial。</p>
+<p>小样本不证明统计稳定性；CLI 层面的比较不提供置信区间。</p>
+
+<h2>10. 源码阅读确认的边界（未本机运行）</h2>
+<ul>
+  <li>测试声明清点：平台 39（30+9）、桥接 4、worker 8、前端 33（8+5+14+6）；<code>VALIDATION.md</code> 的 28 项对应当时的 9 项 evidence 用例，后来源码增至 14——33 个声明不能写成 33 项通过。</li>
+  <li>前端表单上限（20 / 3600 / 1000000）大于后端契约（10 / 600 / 16384），超出由后端 400 拒绝。</li>
+  <li>门禁取值 <code>accept</code>/<code>hold</code>，而 <code>StatusBadge</code> 标签表写的是 <code>adopt</code>。</li>
+  <li>人工评审表单只警告不禁止；阻止覆盖的是判定顺序。表单也不识别 <code>interrupted</code>。</li>
+  <li>离线种子题会显示一项 <code>plan</code> 检查 fail，但 outcome 仍为 unknown。</li>
+  <li><code>contains</code> 是字面子串判断，题干照抄可命中。</li>
+  <li>worker 路径不加载 <code>.pi/skills</code>；<code>subagent</code> 不在受治理工具注册内，其子任务内部治理待验证。</li>
+  <li>价格缺失时平台汇总 <code>cost_usd=null</code>，但 worker 把缺失价格写成 0 交给 Codebase 配置——金额预算是否因此失效需实测。</li>
+  <li><code>plans/TASK-003</code> 把程序检查器产物写成 <code>backend/judge.py</code>，实际在 <code>backend/analysis.py</code>。</li>
+  <li>快照缺少 <code>node_modules</code> 与 <code>samples/</code>（配置默认沙箱根指向 <code>../../samples/1_login_demo</code>）；<code>bridge/client.py</code> 的 <code>threading.Event | None</code> 注解在 3.9 下会报错，与 3.10+ 要求一致。</li>
+</ul>
+
+<h2>11. 两分钟复述骨架</h2>
+<blockquote>两个层次分开 → 两条入口复用同一治理链、内外两层都要治理 → 公共 Skills 四个时机、自建交付 Skills 四段交接 → 七角色（Supervisor 即主 Agent，Report 无工具）→ 五对象契约与 execution_status/outcome 分开 → 一题一策略一次运行的最小闭环（冻结快照 + 独立副本 + 新会话）→ 判定优先级 → 六个易错口径 → 三层预算、取消与未知保留 → 回归门禁 accept 五条件 → 下一轮实验单变量比较。</blockquote>
+
+<div class="ask-reminder"><strong>使用提醒</strong>：看到「平台跑通了」，先问规则接到哪段代码、证据在哪一层、离线还是 live、未知去了哪里、开发时的 Skills 是否进入被评运行。细节不清时回到 <a href="../lessons/0027-eval-platform-capstone.html">0027</a> 做实验，并向 agent 追问。</div>
+
+<div class="lesson-footer">来源：<a href="../course_code/week05/第五章 学习笔记.md">第五章学习笔记</a> 5.5 与章复习 Q45–Q56；实现结论以 <a href="../course_code/week05/5-5/EvalLab/codebaseEval/README.md">EvalLab 源码</a> 2026-11-28 静态阅读为准，本机未运行。</div>
+</main>
+</body>
+</html>
