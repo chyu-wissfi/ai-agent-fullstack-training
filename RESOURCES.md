@@ -76,6 +76,18 @@
   `loadSkillFromFile` 与 `formatSkillsForPrompt`：程序读取解析、保存名称/描述/路径等字段，模型目录含名称/描述/位置，disable-model-invocation 只过滤自动目录；只读源码核对，不代替实际运行证据。
 - [pi 官方显式 Skill 展开 agent-session.ts（固定版本）](https://github.com/earendil-works/pi/blob/9c4652688590abb836b40ebd1e4725ecf9a7c7d1/packages/coding-agent/src/core/agent-session.ts#L2309-L2338)
   `_expandSkillCommand` 读取正文、去 frontmatter、附 baseDir 与参数展开；固定版按第一个普通空格拆名称和参数，仓库多行 skill-explicit.txt 不应直接当作已验证显式调用。
+
+### Week05 5-5 补充（2026-11-28）
+
+- [5.5 教师 PPT（Markdown）](./course_code/week05/5-ppt/5.5%20PPT/5.5%20PPT.md) + [5-5.pdf](./course_materials/week05/5-5.pdf)
+  两个层次、两条入口、公共/自建 Skills、七角色巡检、平台最小闭环与易错口径的补充材料。第一材料仍是学习笔记 5.5（行 1742–2313）、本章总结（行 2317–2345）及章复习 Q45–Q56。
+- 课程代码：`course_code/week05/5-5/EvalLab/`（2026-11-28 静态阅读，未本机运行）。`codebase/` 是受治理的 Codebase Agent（两条 CLI 入口、`.pi/agents` 十一份角色配置、`config/platform.yaml`）；`codebaseEval/` 是 Vue 3 + Python 标准库 API + SQLite + Node worker 的本地评测平台；`skills/` 是 software-delivery 系列（base 与九个角色，Java/Maven 示例未改造成当前栈）；`skills_public/` 九包中 `audit-ticket` 实为安全审计、`grill-me` 只跳转 `grilling`、`/code-review` 无对应包。
+- [codebaseEval README](./course_code/week05/5-5/EvalLab/codebaseEval/README.md)
+  平台口径第一出处：启动（Python 3.10+ / Node 22.19+ / `npm run setup`、`npm start`、127.0.0.1:8765）、判定规则（completed≠pass、人工不覆盖、离线单列、Judge 同模型自评、回归 hold 条件）与当前边界（只读源码、BM25、无父子 Trace、最多 2 worker/3 实验/100 次运行）。
+- [check/validation.md](./course_code/week05/5-5/EvalLab/codebaseEval/check/validation.md)（2026-10-30 历史验收记录）
+  39/4/28/8 项测试、Codebase 132 通过 1 失败、离线两策略实验与两次真实 DeepSeek 联网运行的历史记录；整理笔记与 0027 未重新运行，只作历史材料引用。
+- [design/architecture.md](./course_code/week05/5-5/EvalLab/codebaseEval/design/architecture.md) + [requirements/platform.md](./course_code/week05/5-5/EvalLab/codebaseEval/requirements/platform.md)
+  五对象、SQLite 表、API 路径、判定优先级与 R1–R9 验收；注意 TASK-003 把程序检查器写在 `backend/judge.py`，实际在 `backend/analysis.py`。
 - [Week05 README](./course_code/week05/README.md)
   五个小节与各代码目录的总览；5-1/5-2 共用订单审查案例，5-4 使用 eval_lab.zip，5-5 使用 EvalLab。
 - [pi 官方 Subagent 示例 README（固定版本）](https://github.com/earendil-works/pi/blob/9c4652688590abb836b40ebd1e4725ecf9a7c7d1/packages/coding-agent/examples/extensions/subagent/README.md)

@@ -56,6 +56,7 @@
 | 0024 | Week05 5-2 | Subagent 任务委托：九项契约与证据聚合 | **2026-11-23 生成**；10 题（4 选择 + 6 简述）；Q1–Q2 重测 0023，Q5–Q10 换形式覆盖章复习 Q9–Q17；8 张 SVG；实验①–⑤全部本机实测（11+1 基线/错误注入/未知与重复 ID+快照/字面语义与去重+行为探针/chain 与重试账），⑥真实 pi 待验证；新增 reference/subagent-task-contract.html；明确 accepted≠语义通过、needs_review=false 不含语义、incomplete 只有 ID 等实现边界 |
 | 0025 | Week05 5-3 | Skill：把经验变成可复用能力 | **2026-11-24 生成**；10 题（4 选择 + 6 简述）；Q1–Q2 重测 0024，Q3–Q10 换形式覆盖章复习 Q18–Q27；8 张 SVG；实验①–⑤全部本机实测（11+1 基线/规则与硬编码探针/Trace 误报漏报/包指纹/报告诚实性），⑥真实 pi 待验证；新增 reference/skill-reusable-capability.html；明确目录≠正文、exited≠pass、版本字段≠实际生效及选择检测器等实现边界 |
 | 0026 | Week05 5-4 | Agent 评测：从一次成功到可信版本决定 | **2026-11-24 生成**；10 题（4 选择 + 6 简述）；Q1–Q2 重测 0025，Q3–Q10 换形式覆盖章复习 Q28–Q44；9 张 SVG；实验①–⑤全部本机实测（评分器正反对照/历史校准离线审计+组合估计/门禁矩阵/字段接线+Trace/Case+影子），⑥真实 pi/Judge 待验证；新增 reference/agent-evaluation-regression.html；本地基线 1 个 macOS 路径失败、2 个 pi 依赖跳过，明确 forbidden_paths 未接线、CLI n=k 与历史材料边界 |
+| 0027 | Week05 5-5 | 项目五：Skills、多 Agent 与 Eval Web 平台（结课课） | **2026-11-28 起草、2026-12-01 完成**；10 题（4 选择 + 6 简述）；Q1–Q2 重测 0026，Q3–Q10 换形式覆盖章复习 Q45–Q56（Q10 另要求脱稿复述本章五条判断）；9 张 SVG；**实验①–⑥预期由源码静态阅读给出，本机会话无法执行命令，未实测**；新增 reference/eval-platform-delivery.html；0023–0026 footer 的「5/5 待生成」已收口为真实链接；源码阅读确认 39/4/8/33 测试声明、前端上限与后端不一致、adopt/accept 标签错配、worker 不加载 Skill、subagent 未在受治理注册内、价格缺失写 0 等边界 |
 
 ## 0014 生成记录（2026-11-02）
 
@@ -202,6 +203,19 @@
 - **实现边界（已写入精讲第 9 节与速查卡）**：Task 的 forbidden_paths 必填但 boundary_check 不读，改为禁止 inventory.py 后修改仍 pass；实际允许范围硬编码 inventory.py+新增 tests/test_*.py。source=pi_live 是 JSON 声明，证据哈希非签名，教学边界非 OS Sandbox；Judge 证据字段 24000 编码字符截断，普通门禁无强制人工批准；diagnose 默认事实+固定计划，--llm 才加引用证据的假设；step_11 只 designed_not_executed；CLI compare n=k 且无置信区间。
 - **材料/历史口径**：README 声明制作时无真实供应商 E2E，后续目录又有 pi_live/校准/比较归档，全部作为未由本课复现的历史材料；两份历史比较 v2 分别 2/3+1 unknown/hold 与 3/3/accept，不写新版必胜。真实 pi/live Judge 无 CLI、无 key，未运行；pi --offline 只关闭启动更新等活动，不禁止模型 API。
 - 实验①–⑤必做全部实测（评分器正反基线/归档校准+组合统计/门禁矩阵/字段接线+诊断/Case 准入+影子路径），⑥真实 pi/Judge/比较可选待验证；通过条件 Q1–Q2 全对+Q3–Q10≥7/8、实验①–⑤、2 分钟主链、章复习 Q28–Q44。静态校验：0023–0026 与新速查卡共 **122 个本地链接/锚点无错误**；本课 9 SVG、4 选择+6 简述、选项均 12 字、6 个 Python heredoc 可编译、inline JS `node --check` 通过、`git diff --check` 通过；未修改 course_code/course_materials。下一课 0027 前 2 题建议重测「completed≠pass 且人工不覆盖程序失败」「总分改善≠可采用」。
+
+## 0027 生成记录（2026-11-28 起草 / 2026-12-01 完成，Week05 第五课，结课课）
+
+- 0026 分数未报，Q1–Q2 按 0026 两条核心不变量（人工语义通过不能覆盖程序失败或执行错误 / 改善不等于可采用，核心退化与关键未知进入门禁）换形式兜底重测。Q3 考 max_tokens 实际范围，Q4 考 Skill 进入被评运行的证据；简述 Q5–Q10 覆盖章复习 Q45–Q56：Q5=Q45/Q46，Q6=Q47，Q7=Q48/Q49，Q8=Q50/Q51，Q9=Q52/Q53，Q10=Q54–Q56 并加练本章五条判断脱稿复述。4 选择 + 6 简述，选项均 12 字，答案 B/C/A/D 打散。
+- 精讲主线按笔记 5.5：两个层次不能混 → 两条入口与治理两层 → 公共 Skills 四时机 → 自建交付链四段交接 → 七角色巡检 → 四契约与最小闭环 → 六个易错口径 → 结课三分清单与 56 题复习地图 → 源码阅读边界 → 下一轮实验与面试主链。9 张 SVG；why 均落取舍，承接 0023 委托与两本账、0024 九项契约与聚合出口、0025 目录不等于正文、0026 状态与结论分开/门禁。
+- **本课最特殊的状态：实验未实测**。生成本课的两条会话里 Bash 均被权限模式拒绝（"Auto mode is unavailable"），只完成了材料与源码阅读。因此实验①–⑥全部按「源码阅读预期」编写，并在课件开头、第三部分和 learning record 里三处显式标注「未本机运行」；这与前六课「本机实测」的口径必须分开，用户跑完后需按实测逐条对账并回填。
+- **源码静态核对确认的口径差（已写入第 8 节与速查卡）**：① 测试声明清点 39（30+9）/4/8/33，与历史 39/4/28/8 对得上但前端 VALIDATION 的 28 对应旧版 9 项 evidence 用例，现行源码已 14 项；② 前端表单 trials≤20、timeout≤3600、max_tokens≤1000000 大于后端契约 10/600/16384，超出由后端 400 拒绝；③ 门禁值 accept/hold 与 StatusBadge 标签 adopt 错配（历史只出现 hold 未暴露）；④ ReviewPanel 只警告不禁止提交，且不识别 interrupted，真正阻止覆盖的是 analysis.outcome 的顺序；⑤ 离线种子题会显示 plan 检查 fail 但 outcome 仍 unknown；⑥ contains 是字面子串，题干照抄可命中；⑦ worker 与 agent-runner 不加载 .pi/skills/.pi/agents，Skill 未接进被评运行；⑧ subagent 不在 registry.snapshot 注册工具内，子任务内部治理待验证；⑨ 价格缺失时平台 cost_usd=null 而 worker 把价格写成 0 交给 Codebase 配置，金额预算是否失效需实测；⑩ plans/TASK-003 把程序检查器写到 backend/judge.py，实际在 backend/analysis.py；⑪ 快照缺 node_modules 与 samples/（配置默认根指向 ../../samples/1_login_demo），bridge/client.py 的 `threading.Event | None` 注解在 3.9 下会报 TypeError。
+- 实验设计（全部未跑，命令与预期已写入课件）：① 双侧基线 + 测试数对账 + 旧 python3 对照；② 纯 Python 判定/门禁/契约边界探针（离线、人工、未知、退化、表单超限、价格缺失、聚类）；③ 一题两策略离线最小闭环（health、状态、checks、judge、retrieval、audit、compare、summary）；④ 18 次实验取消 + 强杀重启（cancelled/interrupted、ABORTED 两类、不自动重跑）；⑤ 直接驱动 worker 并检查生成的 governance-*/platform.yaml（deny_write **、六工具、mem/rag false、价格 0）；⑥ 真实模型单变量 BM25 比较（可选加餐）。
+- 结课闭环：新增第 7 节「三分清单」（已实现 / 历史记录声称 / 本课源码静态核对 / 尚未证明），以及 56 题复习地图 Q1–Q8→0023、Q9–Q17→0024、Q18–Q27→0025、Q28–Q44→0026、Q45–Q56→0027；footer 通过条件改为「实验①–⑤ 本机跑通并与预期对账」。
+- 静态校验（无 shell 下用文件工具完成）：结构收口（单 `</main>`、script 在 main 后、`</body></html>` 完整）、9 张 SVG（图 1–9）已逐一写入、选项长度按字符手算 12×4、答案 B/C/A/D、quiz 10 题（4 choice + 6 short）。**未能执行**：本地链接/锚点全量检查、git diff --check、选项长度的脚本化验证、HTML/JS 解析——请用户或下一次会话补跑。
+- 文档收口：0023/0024/0025/0026 footer 的「5/5 项目五（待生成）」全部改为 `0027-eval-platform-capstone.html` 链接；新增 `reference/eval-platform-delivery.html`。
+- 通过条件：Q1–Q2 全对 + Q3–Q10≥7/8；实验①–⑤本机跑通并与预期逐条对账（不符处反馈）；2 分钟主链 + 本章五条判断脱稿；章复习 Q1–Q56 全量自测。实验⑥可选。
+- 遗留：**实验①–⑥未实测**（权限阻塞）；静态校验四项未跑；MISSION 当前仍写 Week05 聚焦，Week05 五课（0023–0027）现已全部生成，是否更新 MISSION 进入 Week06 由用户确认，本课未改 MISSION。
 
 ## 0006 测后反馈（2026-09-26，81% / 17-21）
 
