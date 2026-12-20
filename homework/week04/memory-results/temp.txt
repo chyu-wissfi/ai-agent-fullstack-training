@@ -1,0 +1,6 @@
+pi temp session 01a293b4-0919-71fa-b20e-19595c5e1f1c
+okf_search 记忆库无匹配。
+okf_remember 已沉淀记忆 fact/scratchprobe
+已搜索:记忆库里没有 ScratchProbe 的匹配项,所以我新建了这条。
+
+已写入临时 Fact,ID 是 `fact/scratchprobe`。正文在 # 探针 下,内容是"蓝色试验标记,仅供删除验证"。它没有关联概念。

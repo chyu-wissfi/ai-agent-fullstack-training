@@ -1,0 +1,33 @@
+login_demo | 8 份资料 | 21 个节点 | BGE-small-zh 512 维 + BM25
+保存至 storage/，当前资料在 storage/corpus/
+4ead368a-ebb9-448b-b012-2da7fcc828fb
+docs/session-rules.md
+## 有效期长度
+
+- 管理后台的登录会话有效期为 20 分钟。
+- 计时方式：从签发时刻开始计算，20 分钟后到期。
+- 空闲会话不自动续期，必须由用户请求触发刷新。
+核验通过 | 向量与 BM25 的 21 个 ID、正文及来源一致
+旧节点 21 个，残留 ID 0 个，旧登录有效期分块 0 个
+核验通过 | 向量与 BM25 的 21 个 ID、正文及来源一致
+登录会话的有效期是多少分钟？
+Vector Top 5
+[1] 0.7488 4ead368a docs/session-rules.md ## 有效期长度 - 管理后台的登录会话有效期为 20 分钟。 
+[2] 0.6752 bcc2bf7e docs/payment-session.md ## 有效期长度 - 支付会话有效期为 5 分钟。 - 超时后订
+[3] 0.6741 2e8997bd app/session.py """登录会话的判定实现。 本模块只负责"令牌是否仍然有效"的判
+[4] 0.6678 76686264 docs/session-rules.md ## 续期 - 用户发起请求后，服务在响应返回前刷新 `expi
+[5] 0.6569 60d9837f docs/session-rules.md ## 不适用范围 - 本节规则只约束登录会话，不适用于支付会话、
+BM25 Top 5
+[1] 5.5935 d83ea431 tables/session-matrix.csv 服务是login_demo；会话类型是登录会话；有效期是20 分
+[2] 4.9433 41afe180 docs/payment-session.md ## 与登录会话的区别 - 登录会话 20 分钟、可续期；支付会
+[3] 4.2532 4998c43a app/config.py """项目配置。 注意：这里的 SESSION_TTL_MINU
+[4] 3.8105 4ead368a docs/session-rules.md ## 有效期长度 - 管理后台的登录会话有效期为 20 分钟。 
+[5] 3.4609 2e8997bd app/session.py """登录会话的判定实现。 本模块只负责"令牌是否仍然有效"的判
+RRF Top 5
+[1] 0.0320 4ead368a docs/session-rules.md ## 有效期长度 - 管理后台的登录会话有效期为 20 分钟。 
+[2] 0.0313 2e8997bd app/session.py """登录会话的判定实现。 本模块只负责"令牌是否仍然有效"的判
+[3] 0.0308 bcc2bf7e docs/payment-session.md ## 有效期长度 - 支付会话有效期为 5 分钟。 - 超时后订
+[4] 0.0308 41afe180 docs/payment-session.md ## 与登录会话的区别 - 登录会话 20 分钟、可续期；支付会
+[5] 0.0307 d83ea431 tables/session-matrix.csv 服务是login_demo；会话类型是登录会话；有效期是20 分
+claude-sonnet-5-5 依据 session-rules.md 原文“管理后台的登录会话有效期为 20 分钟”，登录会话的有效期是 20 分钟。[1]
+[1] docs/session-rules.md - 管理后台的登录会话有效期为 20 分钟。

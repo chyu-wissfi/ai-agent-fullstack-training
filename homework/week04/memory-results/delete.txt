@@ -1,0 +1,7 @@
+pi delete session 01a293b4-87e5-75e4-b885-2e5987f0ad92
+okf_search 检索到 1 条记忆:
+- fact/scratchprobe (Fact, 权重 1) 蓝色试验标记,仅供删除验证。
+ID 已确认:`fact/scratchprobe`,只有这一条命中。现在硬删除。
+okf_forget 已撤回记忆 fact/scratchprobe(已删除文件)
+okf_search 记忆库无匹配。
+已删除 `fact/scratchprobe`,索引和文件都已移除。再搜 ScratchProbe,记忆库无匹配。其他记忆我没动,包括 `fact/login-demo-会话测试入口`。

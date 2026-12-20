@@ -1,0 +1,40 @@
+pi read session 01a293b4-6628-74ef-8623-8779b7898ddc
+okf_search 检索到 1 条记忆:
+- fact/login-demo-会话测试入口 (Fact, 权重 1) - 测试文件路径:`tests/test_session.py`
+okf_read # login_demo 会话测试入口 (Fact)
+
+
+# 测试入口
+
+- 测试文件路径:`tests/test_session.py`
+- 运行命令(激活虚拟环境后,在项目根目录执行):`python -m pytest tests/test_session.py -q`
+- 覆盖范围:到期前、到期时(边界)、到期后、续期 30 分钟(`refresh_expiry(100) == 1900`
+read # login_demo 会话测试
+激活虚拟环境后在项目根目录运行
+`python -m pytest tests/test_session.py -q`
+覆盖到期前、到期时、到期后和续期 30 分钟。
+
+read from app.session import is_session_valid, refresh_expiry
+
+
+def test_before_expiry():
+    assert is_session_valid(99, 100)
+
+
+def test_expire_boundary():
+    assert not is_session_valid(100, 100)
+
+
+def 
+核对结果（记忆 ID：`fact/login-demo-会话测试入口`）：
+
+| 记忆内容 | 核对 | 来源 |
+|---|---|---|
+| 测试文件 `tests/test_session.py` | ✅ 文件存在 | tests/test_session.py |
+| 运行命令 `python -m pytest tests/test_session.py -q`（激活虚拟环境、项目根目录） | ✅ 与指南一致 | docs/testing-guide.md |
+| 到期前 | ✅ `test_before_expiry`：`is_session_valid(99, 100)` 为真 | tests/test_session.py |
+| 到期时（边界） | ✅ `test_expire_boundary`：`(100, 100)` 为假 | tests/test_session.py |
+| 到期后 | ✅ `test_after_expiry`：`(101, 100)` 为假 | tests/test_session.py |
+| 续期 30 分钟 | ✅ `test_refresh_extends_ttl`：`refresh_expiry(100) == 1900`，即 +1800 秒 | tests/test_session.py |
+
+结论：记忆与源码、说明完全一致，无需更新。我只读了文件，没有运行测试，也没有检查 `app/session.py` 的实现。

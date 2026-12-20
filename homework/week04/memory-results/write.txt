@@ -1,0 +1,29 @@
+pi write session 01a293b3-a826-75e6-bdcc-cb2d117d9b62
+okf_search 记忆库无匹配。
+read # login_demo 会话测试
+激活虚拟环境后在项目根目录运行
+`python -m pytest tests/test_session.py -q`
+覆盖到期前、到期时、到期后和续期 30 分钟。
+
+read from app.session import is_session_valid, refresh_expiry
+
+
+def test_before_expiry():
+    assert is_session_valid(99, 100)
+
+
+def test_expire_boundary():
+    assert not is_session_valid(100, 100)
+
+
+def 
+okf_remember 已沉淀记忆 fact/login-demo-会话测试入口
+已写入 Fact,ID:`fact/login-demo-会话测试入口`。
+
+- 搜索 login_demo:记忆库里没有匹配项。
+- 测试路径:`tests/test_session.py`
+- 命令:`python -m pytest tests/test_session.py -q`。先激活虚拟环境,再在项目根目录运行。
+- 两处来源:`tests/test_session.py` 和 `docs/testing-guide.md`。
+- 覆盖范围:到期前、到期时、到期后,以及续期 30 分钟。
+
+因为没有相关概念,`related` 留空。

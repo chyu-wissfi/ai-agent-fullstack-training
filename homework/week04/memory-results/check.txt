@@ -1,0 +1,7 @@
+write 01a293b3-a826-75e6-bdcc-cb2d117d9b62 okf_search → read → read → okf_remember
+read 01a293b4-6628-74ef-8623-8779b7898ddc okf_search → okf_read → read → read
+update 01a293b5-b5aa-7795-b546-5244d0f89a41 read → read → okf_search → okf_read → okf_remember
+temp 01a293b4-0919-71fa-b20e-19595c5e1f1c okf_search → okf_remember
+delete 01a293b4-87e5-75e4-b885-2e5987f0ad92 okf_search → okf_forget → okf_search
+verify 01a293b5-e1aa-76ad-8726-7152846f6702 okf_search → okf_read → read → read
+PASS /Users/chyu-wissfi/Projects/ai-agent-fullstack-training/homework/week04/login_demo/okf/fact/login-demo-会话测试入口.md

@@ -1,0 +1,39 @@
+pi verify session 01a293b5-e1aa-76ad-8726-7152846f6702
+okf_search 检索到 1 条记忆:
+- fact/login-demo-会话测试入口 (Fact, 权重 1.2) - 测试文件路径:`tests/auth/test_session.py`
+okf_read # login_demo 会话测试入口 (Fact)
+
+
+# 测试入口
+
+- 测试文件路径:`tests/auth/test_session.py`
+- 运行命令(激活虚拟环境后,在项目根目录执行):`python -m pytest tests/auth/test_session.py -q`
+- 覆盖范围:到期前、到期时(边界)、到期后、续期 30 分钟(`refresh_expiry(100
+read # login_demo 会话测试
+激活虚拟环境后在项目根目录运行
+`python -m pytest tests/auth/test_session.py -q`
+覆盖到期前、到期时、到期后和续期 30 分钟。
+
+read from app.session import is_session_valid, refresh_expiry
+
+
+def test_before_expiry():
+    assert is_session_valid(99, 100)
+
+
+def test_expire_boundary():
+    assert not is_session_valid(100, 100)
+
+
+def 
+核对结果(记忆 ID:`fact/login-demo-会话测试入口`,权重 1.2):
+
+| 记忆条目 | 核对 | 依据 |
+|---|---|---|
+| 测试文件 `tests/auth/test_session.py` | ✅ 存在 | 已读取 |
+| 覆盖范围:到期前、到期时、到期后、续期 | ✅ 一致 | 4 个用例:`test_before_expiry`、`test_expire_boundary`、`test_after_expiry`、`test_refresh_extends_ttl` |
+| `refresh_expiry(100) == 1900` | ✅ 一致 | 1900 = 100 + 1800 秒,即 30 分钟 |
+| 运行命令 `python -m pytest tests/auth/test_session.py -q` | ✅ 一致 | 与 `docs/testing-guide.md` 相同 |
+| 最近结果 4 passed | ⚠️ 未验证 | 我没有运行测试。用例数量(4 个)与记忆相符,但通过结果只能引用记忆 |
+
+没有发现与记忆矛盾的地方。我也没有去读 `app/session.py`,所以 TTL 为 1800 秒只是从断言推算出来的。

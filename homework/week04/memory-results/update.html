@@ -1,0 +1,22 @@
+<meta charset=utf-8><style>body{background:#101d30;color:#edf5fc;margin:32px;font:19px/1.45 Menlo,sans-serif}h2{color:#93c5fd}div{margin:14px 0;display:grid;grid-template-columns:180px auto;white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #345;padding-top:12px}b{color:#52eac9}</style><h2>login_demo　/　迁移后更新原记录</h2>π　Session　01a293b5-b5aa-7795-b546-5244d0f89a41<div><b>read</b># login_demo 会话测试 激活虚拟环境后在项目根目录运行 `python -m pytest tests/auth/test_session.py -q` 覆盖到期前、到</div><div><b>read</b>from app.session import is_session_valid, refresh_expiry def test_before_expiry(): assert </div><div><b>okf_search</b>检索到 1 条记忆:
+- fact/login-demo-会话测试入口 (Fact, 权重 1.1) - 测试文件路径:`tests/test_session.py`</div><div><b>okf_read</b># login_demo 会话测试入口 (Fact)
+
+
+# 测试入口
+
+- 测试文件路径:`tests/test_session.py`
+- 运行命令(激活虚拟环境后,在项目根目录执行):`python -m pytest tests/test_session.py -q`
+- 覆盖范围:到期前、到期时(边界)、到期后、续期 30 分钟(`refresh_expiry(100) == 1900`)
+- 来源 1:`tests/test_session.py`(测试用例本身)
+- 来源 2:`docs/testing-guide.md`(测试指南,给出运行命令)
+</div><div><b>okf_remember</b>已更新记忆 fact/login-demo-会话测试入口
+/Users/chyu-wissfi/Projects/ai-agent-fullstack-training/homework/week04/login_demo/okf/fact/login-demo-会话测试入口.md</div><div><b>pi 回答</b>已更新 `fact/login-demo-会话测试入口`(Fact),原小节&quot;测试入口&quot;已被覆盖,旧路径已删除:
+
+- **路径**:`tests/auth/test_session.py`(原为 `tests/test_session.py`)
+- **命令**:`python -m pytest tests/auth/test_session.py -q`
+- **来源**:`tests/auth/test_session.py`、`docs/testing-guide.md`
+- **结果**:4 passed
+
+这个 4 passed 是你告诉我的,我没有自己运行。我读过两个文件,内容与新路径、新命令一致。</div><div><b>pytest</b>....                                                                     [100%]
+4 passed in 0.00s
+</div>

@@ -1,0 +1,37 @@
+pi update session 01a293b5-b5aa-7795-b546-5244d0f89a41
+read # login_demo 会话测试
+激活虚拟环境后在项目根目录运行
+`python -m pytest tests/auth/test_session.py -q`
+覆盖到期前、到期时、到期后和续期 30 分钟。
+
+read from app.session import is_session_valid, refresh_expiry
+
+
+def test_before_expiry():
+    assert is_session_valid(99, 100)
+
+
+def test_expire_boundary():
+    assert not is_session_valid(100, 100)
+
+
+def 
+okf_search 检索到 1 条记忆:
+- fact/login-demo-会话测试入口 (Fact, 权重 1.1) - 测试文件路径:`tests/test_session.py`
+okf_read # login_demo 会话测试入口 (Fact)
+
+
+# 测试入口
+
+- 测试文件路径:`tests/test_session.py`
+- 运行命令(激活虚拟环境后,在项目根目录执行):`python -m pytest tests/test_session.py -q`
+- 覆盖范围:到期前、到期时(边界)、到期后、续期 30 分钟(`refresh_expiry(100) == 1900`
+okf_remember 已更新记忆 fact/login-demo-会话测试入口
+已更新 `fact/login-demo-会话测试入口`(Fact),原小节"测试入口"已被覆盖,旧路径已删除:
+
+- **路径**:`tests/auth/test_session.py`(原为 `tests/test_session.py`)
+- **命令**:`python -m pytest tests/auth/test_session.py -q`
+- **来源**:`tests/auth/test_session.py`、`docs/testing-guide.md`
+- **结果**:4 passed
+
+这个 4 passed 是你告诉我的,我没有自己运行。我读过两个文件,内容与新路径、新命令一致。

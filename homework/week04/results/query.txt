@@ -1,0 +1,22 @@
+核验通过 | 向量与 BM25 的 21 个 ID、正文及来源一致
+登录会话的有效期是多少分钟？
+Vector Top 5
+[1] 0.7502 824b06a0 docs/session-rules.md ## 有效期长度 - 管理后台的登录会话有效期为 30 分钟。 
+[2] 0.6768 15494ecf app/session.py """登录会话的判定实现。 本模块只负责"令牌是否仍然有效"的判
+[3] 0.6752 2143dc8c docs/payment-session.md ## 有效期长度 - 支付会话有效期为 5 分钟。 - 超时后订
+[4] 0.6700 74af24b7 docs/session-rules.md ## 续期 - 用户发起请求后，服务在响应返回前刷新 `expi
+[5] 0.6569 bb7e43f3 docs/session-rules.md ## 不适用范围 - 本节规则只约束登录会话，不适用于支付会话、
+BM25 Top 5
+[1] 5.5927 93464ec9 tables/session-matrix.csv 服务是login_demo；会话类型是登录会话；有效期是30 分
+[2] 4.9423 ab52469c docs/payment-session.md ## 与登录会话的区别 - 登录会话 30 分钟、可续期；支付会
+[3] 4.2526 3b10b733 app/config.py """项目配置。 注意：这里的 SESSION_TTL_MINU
+[4] 3.8097 824b06a0 docs/session-rules.md ## 有效期长度 - 管理后台的登录会话有效期为 30 分钟。 
+[5] 3.4601 15494ecf app/session.py """登录会话的判定实现。 本模块只负责"令牌是否仍然有效"的判
+RRF Top 5
+[1] 0.0320 824b06a0 docs/session-rules.md ## 有效期长度 - 管理后台的登录会话有效期为 30 分钟。 
+[2] 0.0315 15494ecf app/session.py """登录会话的判定实现。 本模块只负责"令牌是否仍然有效"的判
+[3] 0.0308 ab52469c docs/payment-session.md ## 与登录会话的区别 - 登录会话 30 分钟、可续期；支付会
+[4] 0.0307 93464ec9 tables/session-matrix.csv 服务是login_demo；会话类型是登录会话；有效期是30 分
+[5] 0.0306 2143dc8c docs/payment-session.md ## 有效期长度 - 支付会话有效期为 5 分钟。 - 超时后订
+claude-sonnet-5-5 session-rules.md 原文写明"管理后台的登录会话有效期为 30 分钟"，因此登录会话的有效期是 30 分钟。[1]
+[1] docs/session-rules.md - 管理后台的登录会话有效期为 30 分钟。

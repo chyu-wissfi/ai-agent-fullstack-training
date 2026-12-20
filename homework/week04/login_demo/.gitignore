@@ -1,0 +1,6 @@
+node_modules/
+.venv/
+.pi-home/
+__pycache__/
+.pytest_cache/
+okf/.meta/
