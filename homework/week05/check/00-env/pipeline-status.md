@@ -9,3 +9,4 @@
 |3 设计与开发|architect、backend、frontend|design、deliverables、demo.html|
 |4–5 设计与代码复核|architect、backend、frontend|check/04-05-review.md|
 |6 验收|tester|check/06-coverage.md、screenshots|
+TASK-02 阶段 0–6 已执行，沿用上表角色，新增 software-delivery-dba 复核 SQLite。范围见 WP-02-live，覆盖率限制见 06-coverage。

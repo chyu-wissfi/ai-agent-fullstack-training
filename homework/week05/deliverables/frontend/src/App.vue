@@ -1,283 +1,295 @@
-<script setup>
-import { ref, computed } from "vue";
+<script setup lang="ts">
+import { ref, computed, onMounted, onUnmounted, nextTick } from "vue";
 import {
   Activity,
-  Upload,
-  Timer,
-  Layers,
-  BrainCircuit,
-  Wrench,
-  Search,
-  CheckCircle2,
-  MessageSquare,
-  ChartNoAxesGantt,
-  ListTree,
-  RotateCcw,
-  XCircle,
+  Plus,
+  Send,
+  MessagesSquare,
+  History,
+  Radio,
+  Download,
 } from "lucide-vue-next";
-import example from "../../../examples/trace.json";
-
-const run = ref(example),
-  file = ref(""),
-  error = ref(""),
-  query = ref(""),
-  raw = ref(false);
-const selected = ref(example.calls.at(-1));
-const length = computed(() => run.value.end - run.value.start);
-const seconds = (ms) => (ms / 1000).toFixed(3) + " s";
-const duration = (ms) => (ms < 1000 ? ms + " ms" : seconds(ms));
-const clock = (ms) => new Date(ms + 28800000).toISOString().slice(11, 23);
-const pretty = (obj) =>
-  typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
-const summary = (c) =>
-  c.kind === "model"
-    ? c.output
-    : c.input?.path || c.input?.command || pretty(c.input);
-const stats = computed(() => [
-  [Timer, "总运行时长", duration(length.value)],
-  [Layers, "对话轮次", run.value.turns],
-  [
-    BrainCircuit,
-    "模型调用",
-    run.value.calls.filter((c) => c.kind === "model").length,
-  ],
-  [Wrench, "工具调用", run.value.calls.filter((c) => c.kind === "tool").length],
-]);
-const filtered = computed(() =>
-  run.value.calls.filter((c) =>
-    [c.name, pretty(c.input), c.output]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.value.trim().toLowerCase()),
-  ),
+import Trace from "./Trace.vue";
+type Session = { id: string; title: string };
+type Entry = {
+  id: number;
+  run: {
+    prompt: string;
+    answer: string;
+    status: string;
+    notice: string;
+    start: number;
+    end: number;
+    turns: number;
+  };
+};
+const online = location.protocol !== "file:" && !import.meta.env.DEV;
+const offline = ref(!online);
+const sessions = ref<Session[]>([]),
+  runs = ref<Entry[]>([]);
+const sid = ref(""),
+  chosen = ref(0),
+  draft = ref(""),
+  problem = ref(""),
+  model = ref("");
+const ready = ref(false),
+  connected = ref(false),
+  posting = ref(false);
+const feed = ref<HTMLElement>();
+const current = computed(
+  () => runs.value.find((r) => r.id === chosen.value) || runs.value.at(-1),
 );
-const groups = computed(() => Map.groupBy(filtered.value, (c) => c.turn));
-const lanes = computed(() => {
-  const rows = [];
-  for (const kind of ["model", "tool"]) {
-    const tracks = [];
-    for (const c of run.value.calls.filter((c) => c.kind === kind)) {
-      let row = tracks.find((r) => r.at(-1).end <= c.start);
-      if (!row) {
-        row = [];
-        tracks.push(row);
-      }
-      row.push(c);
-    }
-    tracks.forEach((calls, i) =>
-      rows.push({
-        title:
-          (kind === "model" ? "模型" : "工具") +
-          (tracks.length > 1 ? " " + (i + 1) : ""),
-        calls,
-      }),
+const busy = computed(
+  () => posting.value || runs.value.at(-1)?.run.status === "running",
+);
+const total = computed(() =>
+  runs.value.reduce((sum, { run }) => sum + run.end - run.start, 0),
+);
+function parts(message: string) {
+  return message.split(/```[^\n`]*\n([\s\S]*?)```/g);
+}
+const samples = [
+  "用一个例子解释 Session、Run 和 Turn 的区别。",
+  "读取 rules.md 和 orders.py，检查订单总价是否算对了。",
+  "查看 test_orders.py，解释这个测试为什么会失败。",
+];
+let stream: EventSource | undefined;
+async function request(path: string, data?: object) {
+  const result = await fetch(
+    "/api/" + path,
+    data
+      ? {
+          method: "POST",
+          body: JSON.stringify(data),
+          headers: { "Content-Type": "application/json" },
+        }
+      : {},
+  );
+  if (!result.ok)
+    throw Error(
+      result.status === 409
+        ? "当前 Session 正在执行，请稍后再试。"
+        : "请求失败，请检查本地 Pi 服务。",
     );
-  }
-  return rows;
-});
-function bar(c) {
-  const unit = 100 / (length.value || 1);
-  return {
-    left: "min(calc(100% - 6px), " + (c.start - run.value.start) * unit + "%)",
-    width: (c.end - c.start) * unit + "%",
+  return result.json();
+}
+async function list() {
+  const info = await request("sessions");
+  sessions.value = info.sessions;
+  ready.value = info.ready;
+  model.value = info.modelName;
+}
+function select(id: string) {
+  stream?.close();
+  sid.value = id;
+  localStorage.setItem("piSession", id);
+  chosen.value = 0;
+  runs.value = [];
+  draft.value = "";
+  problem.value = "";
+  connected.value = false;
+  const source = (stream = new EventSource("/api/" + id));
+  source.onerror = () => {
+    if (source === stream) connected.value = false;
+  };
+  source.onmessage = async (event) => {
+    if (source !== stream) return;
+    const data = JSON.parse(event.data);
+    const el = feed.value;
+    const follow = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (data.history) runs.value = data.history;
+    else if (runs.value.at(-1)?.id === data.id)
+      runs.value[runs.value.length - 1] = data;
+    else runs.value.push(data);
+    connected.value = true;
+    await nextTick();
+    if (feed.value && (follow || data.history))
+      feed.value.scrollTop = feed.value.scrollHeight;
   };
 }
-function choose(c) {
-  selected.value = c;
-  raw.value = false;
-}
-function load(data, name = "") {
-  const validTime = (t) => Number.isSafeInteger(t) && t >= 0 && t < 8e15;
-  if (
-    !validTime(data.start) ||
-    !validTime(data.end) ||
-    data.start > data.end ||
-    !Number.isSafeInteger(data.turns) ||
-    data.turns < 1 ||
-    typeof data.prompt !== "string" ||
-    !Array.isArray(data.calls) ||
-    !data.calls.length ||
-    !data.calls.every(
-      (c, i, a) =>
-        ["model", "tool"].includes(c.kind) &&
-        typeof c.name === "string" &&
-        typeof c.output === "string" &&
-        "input" in c &&
-        typeof c.error === "boolean" &&
-        Number.isInteger(c.turn) &&
-        c.turn >= 1 &&
-        c.turn <= data.turns &&
-        validTime(c.start) &&
-        validTime(c.end) &&
-        c.start >= (a[i - 1]?.start ?? data.start) &&
-        c.end >= c.start &&
-        c.end <= data.end &&
-        (c.messageStart === undefined ||
-          (validTime(c.messageStart) &&
-            c.messageStart >= c.start &&
-            c.messageStart <= c.end)),
-    ) ||
-    new Set(data.calls.map((c) => c.turn)).size !== data.turns
-  )
-    throw Error();
-  run.value = data;
-  choose(run.value.calls.at(-1));
-  file.value = name;
-  query.value = error.value = "";
-}
-async function upload(e) {
-  const f = e.target.files[0];
-  if (!f) return;
+async function create() {
   try {
-    load(JSON.parse(await f.text()), f.name);
+    const { id } = await request("sessions", {});
+    await list();
+    select(id);
   } catch {
-    error.value = "导入失败，请检查 trace.json 的字段、轮次和时间范围。";
+    problem.value = "无法创建 Session，请检查本地服务。";
   }
-  e.target.value = "";
+}
+onMounted(async () => {
+  if (!online) return;
+  try {
+    await list();
+    const saved = sessions.value.find(
+      (s) => s.id === localStorage.getItem("piSession"),
+    );
+    if (!sessions.value.length) await create();
+    else select(saved?.id || sessions.value[0].id);
+  } catch {
+    problem.value = "连接失败，请启动本地 Pi 服务后刷新。";
+  }
+});
+onUnmounted(() => stream?.close());
+async function send() {
+  if (!draft.value.trim() || !ready.value || busy.value || !connected.value)
+    return;
+  posting.value = true;
+  problem.value = "";
+  chosen.value = 0;
+  try {
+    await request(sid.value, { prompt: draft.value });
+
+    draft.value = "";
+    await list();
+  } catch (e) {
+    problem.value = (e as Error).message;
+  } finally {
+    posting.value = false;
+  }
+}
+function download() {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify(current.value?.run, null, 2)], {
+      type: "application/json",
+    }),
+  );
+  a.download = "run-" + current.value?.id + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 </script>
-
 <template>
-  <header>
-    <nav>
-      <b class="brand"><Activity />Trace</b
-      ><span class="sub">Agent 对话轨迹</span>
-      <div class="spacer"></div>
-      <button v-if="file" @click="load(example)"><RotateCcw />恢复示例</button>
-      <button class="primary" @click="$refs.picker.click()">
-        <Upload />导入 JSON
-      </button>
-      <input ref="picker" hidden type="file" accept=".json" @change="upload" />
-    </nav>
-  </header>
-  <main>
-    <div v-if="error" role="alert">{{ error }}</div>
-    <div class="intro">
-      <h1>运行概览</h1>
-      <span class="badge">{{ file || "Pi 示例" }}</span>
-      <small
-        >{{ new Date(run.start + 28800000).toISOString().slice(0, 10) }} ·
-        {{ clock(run.start) }} UTC+8</small
-      >
-    </div>
-    <p class="prompt"><MessageSquare />{{ run.prompt }}</p>
-    <section class="stats">
-      <div v-for="[icon, label, value] in stats" :key="label">
-        <component :is="icon" />
-        <div>
-          {{ label }}<strong>{{ value }}</strong>
-        </div>
-      </div>
-    </section>
-    <section class="chart">
-      <h2><ChartNoAxesGantt />执行时间轴 <small>点击色块查看详情</small></h2>
-      <div class="axis">
-        <span v-for="i in 6" :key="i"
-          >{{ +((length * (i - 1)) / 5000).toFixed(3) }}s</span
+  <template v-if="offline">
+    <button v-if="online" class="back primary" @click="offline = false">
+      返回实时对话
+    </button>
+    <Trace />
+  </template>
+  <template v-else>
+    <header>
+      <nav>
+        <b class="brand"><Activity />Trace</b
+        ><span class="sub">Pi Agent · 对话与轨迹</span>
+        <div class="spacer"></div>
+        <span class="connection" :class="{ ok: connected && ready }"
+          ><Radio />{{ !connected ? "连接中" : ready ? model : "待配置" }}</span
+        >
+        <button @click="offline = true"><History />离线查看</button>
+      </nav>
+    </header>
+    <main class="workspace">
+      <div class="sessionbar">
+        <label
+          >Session · 会话
+          <select
+            aria-label="Session"
+            :value="sid"
+            :disabled="posting"
+            @change="select(($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="(s, i) in sessions" :key="s.id" :value="s.id">
+              #{{ sessions.length - i }} · {{ s.title }}
+            </option>
+          </select></label
+        >
+        <button :disabled="posting" @click="create">
+          <Plus />新建 Session
+        </button>
+        <div class="spacer"></div>
+        <span
+          >{{ runs.length }} Run · 累计运行
+          {{ (total / 1000).toFixed(3) }} s</span
         >
       </div>
-      <div class="lane">
-        <label>输入</label>
-        <div><i title="用户输入"></i></div>
-      </div>
-      <div class="lane" v-for="row in lanes" :key="row.title">
-        <label>{{ row.title }}</label>
-        <div>
-          <button
-            v-for="c in row.calls"
-            :key="run.calls.indexOf(c)"
-            :class="[c.kind, { active: c === selected, failed: c.error }]"
-            :title="
-              c.name +
-              ' · ' +
-              clock(c.start) +
-              ' · ' +
-              duration(c.end - c.start)
-            "
-            :style="bar(c)"
-            @click="
-              query = '';
-              choose(c);
-            "
-          >
-            {{
-              c.end - c.start > length * 0.16 ? duration(c.end - c.start) : ""
-            }}
-          </button>
+      <p v-if="problem" role="alert">{{ problem }}</p>
+      <p v-if="connected && !ready" role="alert">
+        请在服务端配置 ANTHROPIC_MODEL 和 ANTHROPIC_API_KEY 或
+        ANTHROPIC_AUTH_TOKEN，再重启服务。
+      </p>
+      <div class="livegrid">
+        <section class="chat">
+          <h2><MessagesSquare />对话<small>每次发送启动一个 Run</small></h2>
+          <div ref="feed" class="feed">
+            <div v-if="!runs.length" class="welcome" role="group" aria-label="示例提问">
+              <button v-for="sample in samples" :key="sample" @click="draft = sample">
+                {{ sample }}
+              </button>
+            </div>
+            <article v-for="({ run, id }, i) in runs" :key="id">
+              <button
+                class="runlink"
+                :class="{ viewing: current?.id === id }"
+                @click="chosen = id"
+              >
+                Run {{ i + 1 }} · {{ run.turns }} Turn ·
+                {{
+                  run.status === "running"
+                    ? "执行中"
+                    : run.status === "failed"
+                      ? "失败"
+                      : "查看轨迹"
+                }}
+                →
+              </button>
+              <p class="question">{{ run.prompt }}</p>
+              <b class="agent"><Activity /> Pi</b>
+              <p class="reply">
+                <template
+                  v-for="(part, j) in parts(
+                    run.notice ||
+                      run.answer ||
+                      (run.status === 'running' ? '正在执行…' : '无文本回复'),
+                  )"
+                  :key="j"
+                  ><code v-if="j % 2">{{ part.trim() }}</code
+                  ><template v-else>{{ part }}</template></template
+                >
+              </p>
+            </article>
+          </div>
+          <form @submit.prevent="send">
+            <textarea
+              v-model="draft"
+              aria-label="消息"
+              maxlength="8000"
+              rows="3"
+              placeholder="输入消息，Enter 发送"
+              @keydown.enter.exact="
+                !$event.isComposing && ($event.preventDefault(), send())
+              "
+            ></textarea>
+            <button
+              class="primary"
+              :disabled="busy || !connected || !ready || !draft.trim()"
+            >
+              <Send />{{ busy ? "执行中" : "发送" }}
+            </button>
+          </form>
+        </section>
+        <div class="livepanel">
+          <div class="runbar">
+            <b>执行轨迹</b
+            ><span>Run · 一次执行　/　Turn · 一次模型决策及工具调用</span>
+            <button v-if="current?.run.status === 'done'" @click="download">
+              <Download />导出
+            </button>
+          </div>
+          <Trace
+            v-if="current"
+            :key="current.id"
+            :live="current.run"
+            :number="runs.indexOf(current) + 1"
+          />
+          <section v-else class="waiting">
+            <Activity />发送消息后，这里将实时展示模型与工具调用。<button
+              @click="offline = true"
+            >
+              查看离线示例 →
+            </button>
+          </section>
         </div>
       </div>
-    </section>
-    <div class="split">
-      <section class="list">
-        <h2>
-          <ListTree />调用记录 <em>{{ filtered.length }}</em><label
-            class="search"
-            ><Search /><input v-model="query" placeholder="搜索名称或内容"
-          /></label>
-        </h2>
-        <p v-if="!filtered.length" class="empty">没有匹配的调用</p>
-        <template v-for="[turn, calls] in groups" :key="turn">
-          <div class="group">第 {{ turn }} 轮</div>
-          <button
-            v-for="c in calls"
-            :key="run.calls.indexOf(c)"
-            class="item"
-            :class="{ chosen: c === selected }"
-            @click="choose(c)"
-          >
-            <component
-              :is="c.kind === 'model' ? BrainCircuit : Wrench"
-              :class="c.kind"
-            />
-            <b>{{ c.name }}</b><span>{{ summary(c) }}</span
-            ><XCircle v-if="c.error" class="bad" />
-            <time>{{ clock(c.start) }}</time><code>{{
-              duration(c.end - c.start)
-            }}</code>
-          </button>
-        </template>
-      </section>
-      <section class="detail">
-        <h2>
-          <component
-            :is="selected.kind === 'model' ? BrainCircuit : Wrench"
-            :class="selected.kind"
-          />{{ selected.name }}
-          <small :class="selected.error ? 'bad' : 'ok'"
-            ><component :is="selected.error ? XCircle : CheckCircle2" />{{
-              selected.error ? "失败" : "已完成"
-            }}</small
-          >
-        </h2>
-        <div class="tabs">
-          <button :class="{ on: !raw }" @click="raw = false">调用详情</button
-          ><button :class="{ on: raw }" @click="raw = true">JSON</button>
-        </div>
-        <pre v-if="raw">{{ pretty(selected) }}</pre>
-        <template v-else>
-          <dl>
-            <div>
-              所属轮次
-              <dd>第 {{ selected.turn }} 轮</dd>
-            </div>
-            <div>
-              开始时间
-              <dd>{{ clock(selected.start) }}</dd>
-            </div>
-            <div>
-              持续时长
-              <dd>{{ duration(selected.end - selected.start) }}</dd>
-            </div>
-          </dl>
-          <p v-if="selected.messageStart != null" class="note">
-            含轮内等待 · 助手消息开始于 {{ clock(selected.messageStart) }}
-          </p>
-          <h3>{{ selected.kind === "model" ? "本轮输入摘要" : "调用参数" }}</h3>
-          <pre>{{ pretty(selected.input) }}</pre>
-          <h3>输出</h3>
-          <pre>{{ selected.output || "无文本输出" }}</pre>
-        </template>
-      </section>
-    </div>
-  </main>
+    </main>
+  </template>
 </template>
